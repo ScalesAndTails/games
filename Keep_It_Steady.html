@@ -597,12 +597,12 @@
 
         function levelConfig(lv) {
           return {
-            crates: Math.min(4 + lv, 8),                 // 5 on L1, up to 8
-            length: 62 + (lv - 1) * 22,                  // metres
-            speed: 3.1 + (lv - 1) * 0.35,                // m/s
-            instability: 2.6 + (lv - 1) * 0.35,          // pendulum pull
-            gustMax: 1.5 + (lv - 1) * 0.45,
-            gustEvery: Math.max(2.4, 4.6 - (lv - 1) * 0.4)
+            crates: Math.min(3 + lv, 8),                 // 4 on L1, up to 8
+            length: 50 + (lv - 1) * 16,                  // metres
+            speed: 2.7 + (lv - 1) * 0.25,                // m/s
+            instability: 1.7 + (lv - 1) * 0.22,          // pendulum pull
+            gustMax: 0.85 + (lv - 1) * 0.28,
+            gustEvery: Math.max(3.4, 6.0 - (lv - 1) * 0.35)
           };
         }
 
@@ -716,7 +716,7 @@
           if (elapsed >= nextGustAt && gust.dur <= 0) {
             gust.dir = Math.random() < 0.5 ? -1 : 1;
             gust.strength = cfg.gustMax * (0.55 + Math.random() * 0.6);
-            gust.dur = 1.5 + Math.random() * 1.1;
+            gust.dur = 1.2 + Math.random() * 0.8;
             gust.t = 0;
             nextGustAt = elapsed + gust.dur + cfg.gustEvery * (0.6 + Math.random() * 0.8);
             noiseBurst(0.5, 0.05, 1400);
@@ -738,18 +738,18 @@
           bumpTimer -= dt;
           var bump = 0;
           if (bumpTimer <= 0) {
-            bumpTimer = 0.75 + Math.random() * 0.5;
-            bump = (Math.random() - 0.5) * 0.55;
+            bumpTimer = 1.6 + Math.random() * 1.2;
+            bump = (Math.random() - 0.5) * 0.34;
             if (Math.abs(angle) > 0.12) playBump();
           }
 
           // --- player lean ---
           var control = 0;
-          if (input.left) control -= 3.4;
-          if (input.right) control += 3.4;
+          if (input.left) control -= 3.9;
+          if (input.right) control += 3.9;
 
           // inverted pendulum: gravity pulls away from center
-          var accel = Math.sin(angle) * cfg.instability + control + gustAccel + sway + bump * 3.0 - angVel * 1.15;
+          var accel = Math.sin(angle) * cfg.instability + control + gustAccel + sway + bump * 2.2 - angVel * 1.7;
           angVel += accel * dt;
           angVel = Math.max(-2.4, Math.min(2.4, angVel));
           angle += angVel * dt;
