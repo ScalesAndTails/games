@@ -1306,5 +1306,36 @@ function frame(ts) {
 }
 requestAnimationFrame(frame);
     </script>
-  </body>
+  
+<style>.ofreset{position:fixed;left:8px;bottom:8px;z-index:99999;opacity:.4;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid #888;background:#222;color:#fff;cursor:pointer}.ofreset:hover{opacity:1}</style>
+<script>
+/* save retrofit: resume level + highest level — ofsave_plantsvszombies */
+(function(){
+var KEY='ofsave_plantsvszombies', D={level:1,highest:1};
+try{var s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.level>=1) D=s;}catch(e){}
+window.__pvzSave=D;
+function save(){ if(window.__ofResetting)return; try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} }
+var _start=startGame;
+startGame=function(level){
+  level=level||1;
+  if(typeof G!=='undefined'&&G&&G.state==='menu'&&level===1&&D.level>1) level=D.level;
+  if(level>D.highest)D.highest=level;
+  D.level=level; save();
+  return _start(level);
+};
+var lastState='';
+setInterval(function(){ if(window.__ofResetting)return; try{
+  if(G&&G.state==='won'&&lastState!=='won'){ var nx=G.level+1; if(nx>D.highest)D.highest=nx; D.level=nx; save(); }
+  if(G) lastState=G.state;
+}catch(e){} },400);
+window.addEventListener('beforeunload',function(){ if(window.__ofResetting)return; try{ if(G&&(G.state==='playing'||G.state==='paused')){ D.level=G.level; if(G.level>D.highest)D.highest=G.level; save(); } }catch(e){} });
+
+var __ofBtn=document.createElement('button');__ofBtn.className='ofreset';__ofBtn.textContent='\u21BA Reset';
+__ofBtn.title='Erase this game\'s saved progress and start over';
+__ofBtn.onclick=function(){if(confirm('Start over? This erases this game\'s saved progress.')){window.__ofResetting=true;try{localStorage.removeItem('ofsave_plantsvszombies');}catch(e){}location.reload();}};
+document.body.appendChild(__ofBtn);
+
+})();
+</script>
+</body>
 </html>
