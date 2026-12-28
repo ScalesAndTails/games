@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Backyard Bounty</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#cfe3b4;--card:#f2f9ec;--ink:#20301f;--soil:#6b4a33;--soil2:#5a3d29;--wood:#9a7648;--acc:#e8751a;--accink:#fff;--bar:#3f9b3f;--mut:#20301f99;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14201a;--card:#1f2f26;--ink:#e5f2dc;--soil:#4d3626;--soil2:#3d2a1d;--wood:#6d5233;--acc:#f08a35;--accink:#1a1209;--bar:#6fcf6f;--mut:#e5f2dc99}}
+:root[data-theme="dark"]{--bg:#14201a;--card:#1f2f26;--ink:#e5f2dc;--soil:#4d3626;--soil2:#3d2a1d;--wood:#6d5233;--acc:#f08a35;--accink:#1a1209;--bar:#6fcf6f;--mut:#e5f2dc99}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:"Baloo 2",ui-rounded,system-ui,sans-serif;font-weight:500;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#app{max-width:480px;margin:0 auto;padding:0 10px 30px}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:3;background:var(--bg);padding:8px 2px 6px;display:flex;align-items:center;gap:10px}
+h1{margin:0;font-size:20px;font-weight:700;flex:1;line-height:1}
+.chip{background:var(--card);border-radius:999px;padding:3px 12px;font-weight:700;font-size:16px}
+.xp{height:8px;background:var(--card);border-radius:9px;overflow:hidden;margin-bottom:8px}
+.xp i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.frame{background:var(--wood);padding:8px;border-radius:16px}
+#garden{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.plot{aspect-ratio:1;border-radius:9px;background:radial-gradient(circle at 30% 25%,var(--soil),var(--soil2));display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;cursor:pointer;font-size:min(8.5vw,38px);line-height:1;overflow:hidden}
+.plot small{font-size:11px;color:#fff;opacity:.85;position:absolute;bottom:3px}
+.plot.lock{background:#0003;font-size:22px;color:#fff}
+.plot.ready{animation:bob 1s ease-in-out infinite;box-shadow:inset 0 0 0 3px #ffd60a}
+.plot.wet{box-shadow:inset 0 0 0 2px #5aa9ff}
+.plot .b{position:absolute;left:6px;right:6px;bottom:2px;height:4px;background:#0005;border-radius:3px}
+.plot .b i{display:block;height:100%;background:#7ddc6a;border-radius:3px}
+@keyframes bob{50%{transform:translateY(-2px)}}
+.bar{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.seed{flex:0 0 auto;background:var(--card);border-radius:12px;padding:4px 8px;text-align:center;font-size:12px;min-width:56px;border:3px solid transparent;cursor:pointer}
+.seed b{display:block;font-size:24px;line-height:1.1}
+.seed.on{border-color:var(--acc)}
+.seed.off{opacity:.45}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;font-weight:700;font-size:14px;background:var(--card);color:var(--ink);border:3px solid transparent;border-radius:12px;padding:5px 10px;cursor:pointer}
+button.on{border-color:var(--acc)}
+button.go{background:var(--acc);color:var(--accink)}
+button:disabled{opacity:.4}
+button:focus-visible,.seed:focus-visible{outline:3px solid var(--acc)}
+h2{font-size:17px;margin:16px 2px 6px}
+#pens{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pen{background:var(--card);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:5px}
+.pen h3{margin:0;font-size:15px;display:flex;justify-content:space-between}
+.pen .e{font-size:30px;line-height:1}
+.pen small{color:var(--mut);font-size:12px;line-height:1.2}
+.pen .row{display:flex;gap:5px;flex-wrap:wrap}
+.pen button{font-size:12px;padding:3px 8px}
+.pen.lk{opacity:.55}
+.pb{height:6px;background:#0002;border-radius:4px;overflow:hidden}
+.pb i{display:block;height:100%;background:var(--bar)}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:6px 16px;border-radius:999px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9;white-space:nowrap}
+#toast.on{opacity:1}
+#modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;z-index:8;padding:16px}
+#modal.on{display:flex}
+#modal>div{background:var(--card);border-radius:18px;padding:16px;width:100%;max-width:380px;max-height:80vh;overflow:auto}
+.it{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #0001}
+.it span:nth-child(2){flex:1}
+@media (prefers-reduced-motion:reduce){.plot.ready{animation:none}}
+</style>
+<style id="onlyfarms-hlock">html,body{overflow-x:clip!important;overscroll-behavior-x:none!important;max-width:100%!important}body{margin-left:auto!important;margin-right:auto!important;touch-action:pan-y pinch-zoom}</style><style id="vscroll-fix">
+/* Phone: menus/panels scroll vertically instead of cutting off. Horizontal lock preserved. */
+@media (max-width:700px){
+ [id*="menu" i],[class*="menu" i],[id*="panel" i],[class*="panel" i],
+ [id*="modal" i],[class*="modal" i],[id*="overlay" i],[class*="overlay" i],
+ [id*="dialog" i],[class*="dialog" i],[id*="popup" i],[class*="popup" i],
+ [id*="screen" i],[class*="screen" i],[id*="intro" i],[class*="intro" i],
+ [id*="shop" i],[class*="shop" i],[id*="inventory" i],[class*="inventory" i],
+ [id*="settings" i],[class*="settings" i],[id*="options" i],[class*="options" i],
+ [id*="pause" i],[class*="pause" i],[id*="window" i],[class*="window" i],
+ #card,#custom,#title{
+  max-height:calc(100dvh - 10px)!important;overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:thin}
+ [id*="menu" i],[class*="menu" i],[id*="panel" i],[class*="panel" i],
+ [id*="modal" i],[class*="modal" i],[id*="overlay" i],[class*="overlay" i],
+ [id*="dialog" i],[class*="dialog" i],[id*="popup" i],[class*="popup" i],
+ #card,#custom,#title{touch-action:pan-y}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<div class="top"><h1>🌻 Backyard Bounty</h1><span class="chip" id="coins"></span><span class="chip" id="lvl"></span></div>
+<div class="xp"><i id="xp"></i></div>
+<div class="frame"><div id="garden"></div></div>
+<div class="bar" id="seeds"></div>
+<div class="tools" id="tools"></div>
+<h2>Livestock</h2>
+<div id="pens"></div>
+</div>
+<div id="toast"></div>
+<div id="modal"><div id="mbody"></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const CROPS={
+lettuce:{n:'Lettuce',e:'🥬',lv:1,g:15,c:4,p:8,x:2},
+carrot:{n:'Carrot',e:'🥕',lv:1,g:30,c:7,p:15,x:4},
+cucumber:{n:'Cucumber',e:'🥒',lv:2,g:50,c:11,p:25,x:6},
+tomato:{n:'Tomato',e:'🍅',lv:3,g:75,c:16,p:40,x:9},
+pepper:{n:'Pepper',e:'🫑',lv:4,g:100,c:22,p:58,x:12},
+potato:{n:'Potato',e:'🥔',lv:5,g:130,c:28,p:76,x:15},
+strawberry:{n:'Strawberry',e:'🍓',lv:6,g:150,c:36,p:98,x:19},
+corn:{n:'Sweet corn',e:'🌽',lv:8,g:190,c:48,p:130,x:25},
+pumpkin:{n:'Pumpkin',e:'🎃',lv:10,g:260,c:70,p:200,x:38}};
+const PENS={
+worm:{n:'Mealworm bin',e:'🐛',u:'colony',lv:2,c:40,iv:25,max:8,out:'worm',note:'Eat veggie scraps'},
+chicken:{n:'Chicken coop',e:'🐔',u:'hen',lv:3,c:60,iv:45,max:8,out:'egg',note:'Love mealworm treats'},
+rabbit:{n:'Rabbit hutch',e:'🐇',u:'rabbit',lv:4,c:90,iv:60,max:8,out:'manure',note:'Manure feeds the garden'},
+quail:{n:'Quail pen',e:'🐦',u:'quail',lv:6,c:70,iv:30,max:8,out:'qegg',note:'Love mealworm treats'}};
+const ITEMS={worm:{n:'Mealworms',e:'🪱',p:6},egg:{n:'Hen eggs',e:'🥚',p:14},qegg:{n:'Quail eggs',e:'🥚',p:8},manure:{n:'Rabbit manure',e:'🟤',p:10}};
+for(const k in CROPS)ITEMS[k]={n:CROPS[k].n,e:CROPS[k].e,p:CROPS[k].p};
+const FEED=90000,KEY='backyard-bounty-v1';
+const fresh=()=>({coins:40,xp:0,lvl:1,open:9,plots:Array(25).fill(null),inv:{},pens:{},seed:'lettuce',tool:'plant'});
+let S=fresh(),resetArm=false,toastT;
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.plots)S=Object.assign(fresh(),d)}catch(e){}
+const need=l=>30+25*l;
+const openCost=()=>Math.round(23*(S.open-7));
+const penCost=(k,n)=>Math.round(PENS[k].c*(1+.3*n));
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),1400)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function addXp(x){S.xp+=x;while(S.xp>=need(S.lvl)){S.xp-=need(S.lvl);S.lvl++;S.coins+=25*S.lvl;toast('Level '+S.lvl+'! +'+25*S.lvl+' 🪙')}}
+const add=(k,n=1)=>S.inv[k]=(S.inv[k]||0)+n;
+
+function tickPens(now){
+  for(const k in S.pens){
+    const p=S.pens[k],d=PENS[k];if(!p.n){p.last=now;continue}
+    const last=p.last||now;
+    const fed=Math.max(0,Math.min(now,p.fed||0)-last),bst=Math.max(0,Math.min(now,p.boost||0)-last);
+    p.p=(p.p||0)+(fed+bst)/1000*p.n/d.iv;
+    const cap=p.n*4;
+    if(p.p>=1){const m=Math.floor(p.p);p.stock=Math.min(cap,(p.stock||0)+m);p.p-=m}
+    if(p.stock>=cap)p.p=0;
+    p.last=now;
+  }
+}
+function pen(k){return S.pens[k]||(S.pens[k]={n:0,p:0,stock:0,fed:0,boost:0,last:Date.now()})}
+
+function act(a,v){
+  const now=Date.now();
+  if(a==='seed'){if(S.lvl>=CROPS[v].lv){S.seed=v;S.tool='plant'}else toast('Unlocks at level '+CROPS[v].lv)}
+  else if(a==='tool')S.tool=v;
+  else if(a==='plot')plotTap(+v,now);
+  else if(a==='all'){let n=0;S.plots.forEach((p,i)=>{if(p&&now-p.t>=CROPS[p.c].g*1000){harvest(i);n++}});if(!n)toast('Nothing ripe yet')}
+  else if(a==='market')showMarket();
+  else if(a==='sell'){const it=ITEMS[v],n=S.inv[v]||0;if(n){S.coins+=n*it.p;S.inv[v]=0;toast('+'+n*it.p+' 🪙');showMarket()}}
+  else if(a==='sellall'){let t=0;for(const k in S.inv){t+=S.inv[k]*ITEMS[k].p;S.inv[k]=0}if(t){S.coins+=t;toast('+'+t+' 🪙')}showMarket()}
+  else if(a==='close')$('modal').classList.remove('on');
+  else if(a==='reset'){if(resetArm){S=fresh();resetArm=false;$('modal').classList.remove('on');toast('Fresh garden!')}else{resetArm=true;showMarket()}}
+  else if(a==='buy'){const p=pen(v),c=penCost(v,p.n);if(p.n>=PENS[v].max)toast('Pen is full');else if(S.coins<c)toast('Need '+c+' 🪙');else{S.coins-=c;p.n++;p.last=now}}
+  else if(a==='collect'){const p=pen(v);if(p.stock){add(PENS[v].out,p.stock);toast('+'+p.stock+' '+ITEMS[PENS[v].out].e);p.stock=0}}
+  else if(a==='feed'){
+    const ks=Object.keys(CROPS).filter(k=>S.inv[k]>0).sort((a,b)=>CROPS[a].p-CROPS[b].p);
+    if(!ks.length)return toast('Harvest a veggie to feed them');
+    S.inv[ks[0]]--;const p=pen(v);p.fed=Math.min(Math.max(now,p.fed||0)+FEED,now+300000);toast('Fed '+CROPS[ks[0]].e)}
+  else if(a==='treat'){
+    if(!(S.inv.worm>0))return toast('Raise some mealworms first');
+    S.inv.worm--;const p=pen(v);p.fed=Math.max(p.fed||0,now+FEED);p.boost=Math.max(p.boost||0,now+FEED);toast('Treat time! 2× eggs')}
+  render();save();
+}
+function plotTap(i,now){
+  if(i>=S.open){
+    if(i>S.open)return toast('Unlock the plot before it first');
+    const c=openCost();if(S.coins<c)return toast('Need '+c+' 🪙');S.coins-=c;S.open++;return toast('New plot!');
+  }
+  const p=S.plots[i];
+  if(p&&now-p.t>=CROPS[p.c].g*1000)return harvest(i);
+  if(!p){
+    if(S.tool!=='plant')return toast('Pick a seed to plant');
+    const c=CROPS[S.seed];if(S.coins<c.c)return toast('Need '+c.c+' 🪙');
+    S.coins-=c.c;S.plots[i]={c:S.seed,t:now};return;
+  }
+  const c=CROPS[p.c];
+  if(S.tool==='water'){if(p.w)return toast('Already watered');p.w=1;p.t-=c.g*150;toast('💧 Grows faster')}
+  else if(S.tool==='fert'){if(!(S.inv.manure>0))return toast('No manure yet — raise rabbits');S.inv.manure--;p.t-=c.g*500;toast('🟤 Boosted!')}
+}
+function harvest(i){const p=S.plots[i],c=CROPS[p.c];add(p.c);addXp(c.x);S.plots[i]=null;toast('+1 '+c.e+'  +'+c.x+' xp')}
+
+function plotHTML(p,i,now){
+  if(i>=S.open)return `<div class="plot lock" data-a="plot" data-v="${i}">${i===S.open?'🔓<small>'+openCost()+'🪙</small>':'🔒'}</div>`;
+  if(!p)return `<div class="plot" data-a="plot" data-v="${i}"></div>`;
+  const c=CROPS[p.c],f=(now-p.t)/(c.g*1000);
+  if(f>=1)return `<div class="plot ready" data-a="plot" data-v="${i}">${c.e}</div>`;
+  const s=f<.34?'🌱':f<.67?'🌿':'🪴',left=Math.ceil(c.g-(now-p.t)/1000);
+  return `<div class="plot${p.w?' wet':''}" data-a="plot" data-v="${i}">${s}<small>${left}s</small><div class="b"><i style="width:${f*100}%"></i></div></div>`;
+}
+function penHTML(k,now){
+  const d=PENS[k],p=S.pens[k]||{n:0,stock:0,p:0,fed:0};
+  if(S.lvl<d.lv)return `<div class="pen lk"><h3><span>${d.n}</span><span class="e">${d.e}</span></h3><small>🔒 Unlocks at level ${d.lv}</small></div>`;
+  const fedLeft=Math.max(0,Math.ceil(((p.fed||0)-now)/1000)),boost=(p.boost||0)>now,out=ITEMS[d.out];
+  const status=!p.n?'Buy your first '+d.u:fedLeft?(boost?'⚡ 2× ':'Fed ')+fedLeft+'s':'Hungry — feed me!';
+  return `<div class="pen"><h3><span>${d.n}</span><span class="e">${d.e}</span></h3>
+<small>${p.n}/${d.max} ${d.u}s · ${d.note}</small>
+<div class="pb"><i style="width:${(p.p||0)*100}%"></i></div>
+<small>${status}</small>
+<div class="row"><button data-a="collect" data-v="${k}" ${p.stock?'':'disabled'} class="${p.stock?'go':''}">${out.e} ${p.stock||0}/${p.n*4}</button>
+<button data-a="feed" data-v="${k}" ${p.n?'':'disabled'}>Feed</button>
+${k==='chicken'||k==='quail'?`<button data-a="treat" data-v="${k}" ${p.n?'':'disabled'}>🪱 Treat</button>`:''}
+<button data-a="buy" data-v="${k}">+${d.u} ${penCost(k,p.n)}🪙</button></div></div>`;
+}
+function render(){
+  const now=Date.now();
+  $('coins').textContent='🪙 '+S.coins;$('lvl').textContent='Lv '+S.lvl;
+  $('xp').style.width=S.xp/need(S.lvl)*100+'%';
+  $('garden').innerHTML=S.plots.map((p,i)=>plotHTML(p,i,now)).join('');
+  $('seeds').innerHTML=Object.keys(CROPS).map(k=>{const c=CROPS[k],ok=S.lvl>=c.lv;
+    return `<div class="seed${S.seed===k&&S.tool==='plant'?' on':''}${ok?'':' off'}" role="button" tabindex="0" data-a="seed" data-v="${k}"><b>${ok?c.e:'🔒'}</b>${ok?c.c+'🪙':'Lv '+c.lv}</div>`}).join('');
+  const m=S.inv.manure||0;
+  $('tools').innerHTML=`<button data-a="tool" data-v="plant" class="${S.tool==='plant'?'on':''}">🌱 Plant</button>
+<button data-a="tool" data-v="water" class="${S.tool==='water'?'on':''}">💧 Water</button>
+<button data-a="tool" data-v="fert" class="${S.tool==='fert'?'on':''}">🟤 Manure ${m}</button>
+<button data-a="all" class="go">🧺 Harvest all</button>
+<button data-a="market" class="go">🏪 Market</button>`;
+  $('pens').innerHTML=Object.keys(PENS).map(k=>penHTML(k,now)).join('');
+  if($('modal').classList.contains('on')&&0)showMarket();
+}
+function showMarket(){
+  const ks=Object.keys(S.inv).filter(k=>S.inv[k]>0);
+  let tot=ks.reduce((t,k)=>t+S.inv[k]*ITEMS[k].p,0);
+  $('mbody').innerHTML=`<h2 style="margin-top:0">🏪 Farm stand</h2>`+
+   (ks.length?ks.map(k=>`<div class="it"><span>${ITEMS[k].e}</span><span>${ITEMS[k].n} ×${S.inv[k]}</span><button data-a="sell" data-v="${k}">${S.inv[k]*ITEMS[k].p}🪙</button></div>`).join('')+
+   `<p><button class="go" data-a="sellall">Sell everything (${tot}🪙)</button></p>`:'<p>Nothing to sell yet. Harvest crops and collect eggs.</p>')+
+   `<div class="row" style="display:flex;gap:8px"><button data-a="close">Close</button><button data-a="reset">${resetArm?'Tap again to erase':'Reset game'}</button></div>`;
+  $('modal').classList.add('on');
+}
+document.addEventListener('pointerdown',e=>{
+  const t=e.target.closest('[data-a]');if(!t||t.disabled)return;
+  if(t.dataset.a!=='reset')resetArm=false;
+  e.preventDefault();act(t.dataset.a,t.dataset.v);
+});
+$('modal').addEventListener('pointerdown',e=>{if(e.target.id==='modal')$('modal').classList.remove('on')});
+setInterval(()=>{tickPens(Date.now());render();save()},1000);
+tickPens(Date.now());render();
+</script>
+</body>
+</html>

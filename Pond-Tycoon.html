@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pond Tycoon</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none}
+html,body{height:100%;overflow:hidden;background:#0b1a24;font-family:Georgia,'Times New Roman',serif;color:#f3eedd}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+.hud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;gap:6px;align-items:center;pointer-events:none;z-index:5;flex-wrap:wrap}
+.pill{background:rgba(16,34,28,.82);border:1.5px solid #4a7a5a;border-radius:999px;padding:5px 13px;font-size:15px;font-weight:bold;box-shadow:0 3px 10px rgba(0,0,0,.45);backdrop-filter:blur(3px)}
+.pill small{opacity:.75;font-weight:normal}
+#title{font-size:17px;letter-spacing:.5px}
+.spacer{flex:1}
+.iconbtn{pointer-events:auto;cursor:pointer;background:rgba(16,34,28,.85);border:1.5px solid #4a7a5a;color:#f3eedd;border-radius:999px;width:38px;height:38px;font-size:17px}
+#quest{position:absolute;top:calc(54px + env(safe-area-inset-top));left:8px;z-index:5;background:rgba(16,34,28,.78);border:1.5px solid #c9a44a;border-radius:12px;padding:7px 12px;font-size:13.5px;max-width:250px;box-shadow:0 3px 10px rgba(0,0,0,.4)}
+#quest b{color:#ffd97a}
+#bars{position:absolute;top:calc(54px + env(safe-area-inset-top));right:8px;z-index:5;width:138px;background:rgba(16,34,28,.78);border:1.5px solid #4a7a5a;border-radius:12px;padding:8px 10px;font-size:12px}
+.bar{height:8px;background:#12241c;border-radius:99px;overflow:hidden;margin:2px 0 7px}
+.bar i{display:block;height:100%;border-radius:99px;transition:width .4s}
+#actions{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:8px;z-index:6;flex-wrap:wrap;padding:0 8px}
+.act{background:linear-gradient(180deg,#2e5d43,#1d4230);border:2px solid #6fae86;color:#f3eedd;border-radius:16px;padding:10px 16px;font-family:Georgia,serif;font-size:15.5px;font-weight:bold;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.act:active{transform:translateY(2px)}
+.act.on{background:linear-gradient(180deg,#c9a44a,#9a7a2e);border-color:#ffe1a0;color:#2a1e05}
+.act small{display:block;font-size:11px;font-weight:normal;opacity:.85}
+.panel{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));width:min(560px,94vw);max-height:56vh;overflow-y:auto;background:rgba(13,28,22,.94);border:2px solid #4a7a5a;border-radius:18px;padding:14px;z-index:8;display:none;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+.panel.show{display:block}
+.panel h2{font-size:19px;margin-bottom:4px;color:#ffd97a}
+.panel .sub{font-size:13px;opacity:.8;margin-bottom:10px}
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tab{background:#1d4230;border:1.5px solid #4a7a5a;color:#f3eedd;border-radius:999px;padding:6px 14px;font-family:Georgia,serif;font-size:14px;cursor:pointer}
+.tab.on{background:#c9a44a;color:#2a1e05;border-color:#ffe1a0;font-weight:bold}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px}
+.card{background:#173327;border:1.5px solid #33543f;border-radius:14px;padding:10px;text-align:center}
+.card .emo{font-size:34px;line-height:1.15}
+.card h3{font-size:15px;margin:2px 0}
+.card p{font-size:12px;opacity:.8;min-height:28px}
+.card button{margin-top:7px;background:#c9a44a;border:0;color:#2a1e05;font-weight:bold;border-radius:999px;padding:7px 16px;font-family:Georgia,serif;font-size:14px;cursor:pointer}
+.card button:disabled{opacity:.35}
+.close{position:absolute;top:10px;right:12px;background:none;border:0;color:#f3eedd;font-size:20px;cursor:pointer}
+#toast{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));z-index:9;background:rgba(20,40,30,.94);border:1.5px solid #c9a44a;border-radius:999px;padding:8px 18px;font-size:14.5px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:92vw;text-align:center}
+#intro{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(6,16,20,.55)}
+#intro .box{background:rgba(13,30,24,.95);border:2.5px solid #c9a44a;border-radius:22px;padding:26px 28px;max-width:min(440px,92vw);text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.7)}
+#intro h1{font-size:34px;color:#ffd97a;margin-bottom:6px}
+#intro p{font-size:15px;line-height:1.5;opacity:.92;margin-bottom:14px}
+#intro button{background:linear-gradient(180deg,#e8c05e,#b98f2e);border:0;color:#2a1e05;font-family:Georgia,serif;font-size:19px;font-weight:bold;border-radius:999px;padding:12px 38px;cursor:pointer}
+@media(max-width:560px){#quest{display:none}#bars{width:112px}.act{padding:8px 11px;font-size:14px}}
+</style><style id="onlyfarms-hlock">html,body{overflow-x:clip!important;overscroll-behavior-x:none!important;max-width:100%!important}body{margin-left:auto!important;margin-right:auto!important;touch-action:pan-y pinch-zoom}</style><style id="vscroll-fix">
+/* Phone: menus/panels scroll vertically instead of cutting off. Horizontal lock preserved. */
+@media (max-width:700px){
+ [id*="menu" i],[class*="menu" i],[id*="panel" i],[class*="panel" i],
+ [id*="modal" i],[class*="modal" i],[id*="overlay" i],[class*="overlay" i],
+ [id*="dialog" i],[class*="dialog" i],[id*="popup" i],[class*="popup" i],
+ [id*="screen" i],[class*="screen" i],[id*="intro" i],[class*="intro" i],
+ [id*="shop" i],[class*="shop" i],[id*="inventory" i],[class*="inventory" i],
+ [id*="settings" i],[class*="settings" i],[id*="options" i],[class*="options" i],
+ [id*="pause" i],[class*="pause" i],[id*="window" i],[class*="window" i],
+ #card,#custom,#title{
+  max-height:calc(100dvh - 10px)!important;overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:thin}
+ [id*="menu" i],[class*="menu" i],[id*="panel" i],[class*="panel" i],
+ [id*="modal" i],[class*="modal" i],[id*="overlay" i],[class*="overlay" i],
+ [id*="dialog" i],[class*="dialog" i],[id*="popup" i],[class*="popup" i],
+ #card,#custom,#title{touch-action:pan-y}
+}
+</style>
+</head><body>
+<canvas id="cv"></canvas>
+<div class="hud">
+  <span class="pill" id="title">🐸 Pond Tycoon</span>
+  <span class="pill">💰 <span id="money">0</span></span>
+  <span class="pill">💎 <span id="gems">0</span></span>
+  <span class="pill"><span id="clock">☀️ Day 1 · 8:00 AM</span></span>
+  <span class="spacer"></span>
+  <button class="iconbtn" id="speedBtn" title="Speed">▶</button>
+  <button class="iconbtn" id="soundBtn" title="Sound">🔊</button>
+  <button class="iconbtn" id="resetBtn" title="Reset">↺</button>
+</div>
+<div id="quest"></div>
+<div id="bars">
+  Water quality<div class="bar"><i id="bWater" style="background:#4fc3f7"></i></div>
+  Fish happiness<div class="bar"><i id="bHappy" style="background:#ffb74d"></i></div>
+  Beauty<div class="bar"><i id="bBeauty" style="background:#f48fb1"></i></div>
+  <span id="counts"></span>
+</div>
+<div id="actions">
+  <button class="act" id="feedBtn">🍞 Feed<small>scatter food · $3</small></button>
+  <button class="act" id="cleanBtn">🧺 Clean<small>net the algae · $8</small></button>
+  <button class="act" id="shopBtn">🛍️ Shop<small>fish · plants · decor</small></button>
+  <button class="act" id="sellBtn">💵 Sell mode<small>tap pond life to sell</small></button>
+</div>
+<div class="panel" id="shop"><button class="close" data-close="shop">✕</button>
+  <h2>Pond Shop</h2><div class="sub">Everything you buy appears in the pond right away. Fish grow, breed, and sell for more as adults.</div>
+  <div class="tabs" id="shopTabs"></div><div class="grid" id="shopGrid"></div>
+</div>
+<div id="toast"></div>
+<div id="intro"><div class="box">
+  <h1>🐸 Pond Tycoon</h1>
+  <p>Your own living pond. Buy fish, plants and decor, feed your fish, keep the water clean, and grow a beautiful ecosystem. Visitors pay to see a pretty pond, wildlife drops gems, and happy fish breed. Tap a fish to say hello — or switch on Sell mode and tap to sell.</p>
+  <button id="startBtn">Open the pond</button>
+</div></div>
+<script>
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+const R=(a,b)=>a+Math.random()*(b-a),RI=(a,b)=>Math.floor(R(a,b+1)),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),pick=a=>a[Math.floor(Math.random()*a.length)];
+
+const FISH=[
+ {id:'minnow',name:'Minnow',emo:'🐟',price:5,body:'#cfd8dc',fin:'#90a4ae',size:.55,pattern:'plain'},
+ {id:'goldfish',name:'Goldfish',emo:'🐠',price:9,body:'#ffb74d',fin:'#ff8a1f',size:.7,pattern:'plain'},
+ {id:'guppy',name:'Rainbow Guppy',emo:'🌈',price:14,body:'#4fc3f7',fin:'#e879f9',size:.6,pattern:'tail'},
+ {id:'koi',name:'Koi',emo:'🎏',price:22,body:'#fff3e0',fin:'#ff7043',size:1,pattern:'spots'},
+ {id:'algae',name:'Algae Eater',emo:'🐡',price:16,body:'#8bc34a',fin:'#558b2f',size:.7,pattern:'stripe',cleaner:1},
+ {id:'betta',name:'Betta',emo:'💜',price:30,body:'#7e57c2',fin:'#e879f9',size:.75,pattern:'tail'},
+ {id:'catfish',name:'Catfish',emo:'🐱',price:38,body:'#78909c',fin:'#455a64',size:1.15,pattern:'whisker'},
+ {id:'turtle',name:'Pond Turtle',emo:'🐢',price:55,body:'#66bb6a',fin:'#2e7d32',size:1,pattern:'shell'},
+ {id:'koiking',name:'Golden Koi',emo:'👑',price:90,body:'#ffd54f',fin:'#ffb300',size:1.1,pattern:'spots'},
+ {id:'axolotl',name:'Axolotl',emo:'🌸',price:130,body:'#f8bbd0',fin:'#f48fb1',size:.85,pattern:'gills'},
+ {id:'sturgeon',name:'Sturgeon',emo:'🦈',price:180,body:'#546e7a',fin:'#37474f',size:1.45,pattern:'stripe'},
+ {id:'dragonfish',name:'Dragon Fish',emo:'🐉',price:320,body:'#26a69a',fin:'#ffd54f',size:1.3,pattern:'gills'},
+];
+const PLANTS=[
+ {id:'lily',name:'Water Lily',emo:'🌸',price:10,cover:.07,desc:'Pink blooms, frog parking'},
+ {id:'lotus',name:'Lotus',emo:'🌸',price:16,cover:.09,desc:'Big leaves, calm water'},
+ {id:'reed',name:'Reeds',emo:'🌾',price:7,cover:.03,desc:'Dragonfly landing strips'},
+ {id:'cattail',name:'Cattails',emo:'🌿',price:12,cover:.05,desc:'Red-wing blackbird favorite'},
+ {id:'hyacinth',name:'Hyacinth',emo:'💜',price:14,cover:.08,desc:'Purple flowers, fast grower'},
+ {id:'fern',name:'Water Fern',emo:'🍃',price:9,cover:.05,desc:'Soft green carpet'},
+];
+const DECOR=[
+ {id:'rock',name:'Rock Cluster',emo:'⛰️',price:8,beauty:4,desc:'Sunbathing spot'},
+ {id:'log',name:'Sunken Log',emo:'🌳',price:12,beauty:5,desc:'Fish hideout'},
+ {id:'lantern',name:'Stone Lantern',emo:'🏮',price:35,beauty:12,desc:'Glows at night'},
+ {id:'bridge',name:'Moon Bridge',emo:'🌉',price:80,beauty:22,desc:'Visitors love it'},
+ {id:'fountain',name:'Fountain',emo:'⛲',price:65,beauty:16,desc:'Aerates the water',pump:1},
+ {id:'waterfall',name:'Waterfall',emo:'💦',price:120,beauty:28,desc:'Crystal clear flow',pump:2},
+ {id:'pagoda',name:'Pagoda',emo:'🏯',price:160,beauty:34,desc:'A pond landmark'},
+ {id:'dock',name:'Fishing Dock',emo:'🎣',price:55,beauty:14,desc:'Visitors pay more',dock:1},
+];
+const QUESTS=[
+ {text:'Own 5 fish',check:s=>s.fish.length>=5,reward:25},
+ {text:'Plant 3 plants',check:s=>s.plants.length>=3,reward:25},
+ {text:'Reach 40 beauty',check:s=>beauty()>=40,reward:40},
+ {text:'Own 12 fish',check:s=>s.fish.length>=12,reward:60},
+ {text:'Collect 5 gems',check:s=>s.gemsTotal>=5,reward:70},
+ {text:'Reach 100 beauty',check:s=>beauty()>=100,reward:120},
+ {text:'Own 25 fish',check:s=>s.fish.length>=25,reward:180},
+ {text:'Reach day 7',check:s=>s.day>=7,reward:200},
+ {text:'Own a Golden Koi or better',check:s=>s.fish.some(f=>['koiking','axolotl','sturgeon','dragonfish'].includes(f.type)),reward:250},
+ {text:'Reach 200 beauty',check:s=>beauty()>=200,reward:400},
+];
+
+let S;
+function freshState(){return{money:70,gems:0,gemsTotal:0,day:1,hour:8,speed:1,fish:[],plants:[],decor:[],algae:.12,quest:0,started:false}}
+function save(){try{localStorage.setItem('pond_tycoon_v2',JSON.stringify(S))}catch(e){}}
+function loadSave(){try{const d=JSON.parse(localStorage.getItem('pond_tycoon_v2'));if(d&&d.fish)return d}catch(e){}return null}
+S=loadSave()||freshState();
+let sellMode=false,muted=false,T=0,lastVisitor=0,weather='sun',weatherT=0;
+const schools={};const schoolCenter={x:0,y:0,tx:0,ty:0,t:0,rot:0};
+function schoolWaypoint(){const g=pondGeom(),a=R(0,Math.PI*2),r=R(.3,.86);
+ return{x:g.cx+Math.cos(a)*g.rx*r,y:g.cy+Math.sin(a)*g.ry*r}}function schoolTarget(f){const k=f.type+'_'+(f.school||0);let sc=schools[k];
+ if(!sc){const p=schoolWaypoint();sc=schools[k]={x:p.x,y:p.y,tx:p.x,ty:p.y,t:R(2,7)}}
+ return sc}
+const foods=[],ripples=[],particles=[],floaters=[],wildlife=[],clouds=[],stars=[];
+for(let i=0;i<6;i++)clouds.push({x:Math.random(),y:R(.03,.2),s:R(.7,1.6),v:R(.002,.006)});
+for(let i=0;i<90;i++)stars.push({x:Math.random(),y:Math.random()*.5,r:R(.6,1.8),tw:R(0,9)});
+
+let AC=null;
+function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC}
+function tone(f,d,type,vol,slide){if(muted)return;const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+d);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol||.12,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.03)}
+const sfx={pop(){tone(520,.09,'sine',.1,900)},coin(){tone(880,.12,'triangle',.14);setTimeout(()=>tone(1320,.16,'triangle',.12),70)},splash(){tone(300,.22,'sine',.1,90)},buy(){tone(660,.1,'triangle',.12,990)},quest(){[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.25,'triangle',.14),i*110))},bad(){tone(180,.2,'sawtooth',.07,120)}};
+
+function pondGeom(){const cx=W/2,cy=H*.62,rx=Math.min(W*.46,560),ry=Math.min(H*.3,300);return{cx,cy,rx,ry}}
+function inPond(x,y,pad){const g=pondGeom(),dx=(x-g.cx)/(g.rx-(pad||0)),dy=(y-g.cy)/(g.ry-(pad||0));return dx*dx+dy*dy<1}
+function randPondPoint(pad){const g=pondGeom();for(let i=0;i<40;i++){const a=R(0,Math.PI*2),r=Math.sqrt(Math.random())*.88;const x=g.cx+Math.cos(a)*g.rx*r,y=g.cy+Math.sin(a)*g.ry*r;if(inPond(x,y,pad||30))return{x,y}}return{x:g.cx,y:g.cy}}
+function addFish(typeId,x,y,age){const t=FISH.find(f=>f.id===typeId);const p=(x!=null)?{x,y}:randPondPoint(40);
+ const counts={};S.fish.forEach(f=>{if(f.type===typeId)counts[f.school||0]=(counts[f.school||0]||0)+1});
+ let school=0;while((counts[school]||0)>=10)school++;
+ S.fish.push({type:typeId,school,x:p.x,y:p.y,ang:R(0,Math.PI*2),sp:R(14,26),age:age||0,hunger:R(.2,.5),seed:R(0,99),tx:p.x,ty:p.y,retarget:R(1,4),slot:R(0,Math.PI*2),slotR:R(26,104)});
+ assignHome(S.fish[S.fish.length-1],S.fish.length-1);return S.fish[S.fish.length-1]}
+function addPlant(typeId){const p=randPondPoint(50);S.plants.push({type:typeId,x:p.x,y:p.y,age:0,seed:R(0,99)})}
+function addDecor(typeId){const g=pondGeom();const spots={rock:[.18,.78],log:[.8,.8],lantern:[.1,.42],bridge:[.5,.3],fountain:[.5,.62],waterfall:[.88,.38],pagoda:[.12,.3],dock:[.82,.55]};
+ const sp=spots[typeId]||[.5,.5];S.decor.push({type:typeId,x:g.cx+(sp[0]-.5)*2*g.rx*.92,y:g.cy+(sp[1]-.62)*2*g.ry*.95,seed:R(0,99)})}
+// migrate old saves into schools of ten or less
+(function(){S.fish.forEach((f,i)=>{assignHome(f,i)})})();
+function assignHome(f,i){const golden=2.39996;f.homeA=i*golden;f.homeR=Math.sqrt((i%97)/97)*.9+.06;
+ f.vx=f.vx||R(-12,12);f.vy=f.vy||R(-7,7)}
+if(!S.fish.length&&!S.started){addFish('goldfish',null,null,80);addFish('goldfish',null,null,80);addFish('minnow',null,null,80);addPlant('lily');addPlant('reed');addDecor('rock')}
+function cover(){return clamp(S.plants.reduce((a,p)=>a+(PLANTS.find(t=>t.id===p.type)||{}).cover||0,0),0,.95)}
+function pumps(){return S.decor.reduce((a,d)=>a+((DECOR.find(t=>t.id===d.type)||{}).pump||0),0)}
+function beauty(){let b=S.plants.length*4+S.decor.reduce((a,d)=>a+((DECOR.find(t=>t.id===d.type)||{}).beauty||0),0);
+ b+=new Set(S.fish.map(f=>f.type)).size*5;if(cover()>.25&&cover()<.75)b+=15;return Math.round(b)}
+function happiness(){if(!S.fish.length)return 100;const avg=S.fish.reduce((a,f)=>a+f.hunger,0)/S.fish.length;
+ return Math.round(clamp(100-avg*55-S.algae*45+(cover()>.2?10:0),0,100))}
+let toastTimer=null;
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.opacity=0,2600)}
+function floater(x,y,text,color){floaters.push({x,y,text,color:color||'#ffd97a',t:0})}
+function ripple(x,y,big){ripples.push({x,y,r:big?10:5,t:0})}
+
+// ---------- simulation ----------
+function sim(dt){
+ const simDt=dt*S.speed;
+ S.hour+=simDt/14; // 1 game hour = 14s
+ if(S.hour>=24){S.hour-=24;S.day++;toast('🌅 Day '+S.day+' at the pond');checkQuest()}
+ weatherT-=simDt;
+ if(weatherT<=0){weatherT=R(50,110);const r=Math.random();weather=r<.62?'sun':r<.85?'cloud':'rain';
+  if(weather==='rain')toast('🌧️ Rain! The pond freshens up.')}
+ if(weather==='rain')S.algae=clamp(S.algae-.004*simDt,0,1);
+ const algaeGrowth=(cover()<.35?.0016:.0005)-pumps()*.0012-S.fish.filter(f=>f.type==='algae').length*.0004;
+ S.algae=clamp(S.algae+algaeGrowth*simDt*3,0,1);
+ // one big school: center drifts slowly, formation covers the whole pond
+ schoolCenter.t-=simDt;
+ if(schoolCenter.t<=0){schoolCenter.t=R(9,16);const g0=pondGeom();
+  schoolCenter.tx=g0.cx+R(-.16,.16)*g0.rx;schoolCenter.ty=g0.cy+R(-.16,.16)*g0.ry}
+ schoolCenter.x+=(schoolCenter.tx-schoolCenter.x)*.12*simDt;
+ schoolCenter.y+=(schoolCenter.ty-schoolCenter.y)*.12*simDt;
+ schoolCenter.rot+=simDt*.018;
+ // fish
+ const cap=14+Math.floor(cover()*30)+S.decor.length*2;
+ S.fish.forEach(f=>{
+  const t=FISH.find(x=>x.id===f.type);
+  f.age+=simDt;f.hunger=clamp(f.hunger+simDt*.004,0,1);f.retarget-=simDt;
+  let target=null;
+  if(foods.length&&f.hunger>.15){let bd=1e9;foods.forEach(fd=>{const d=(fd.x-f.x)**2+(fd.y-f.y)**2;if(d<bd){bd=d;target=fd}})}
+  if(target){f.tx=target.x;f.ty=target.y;
+   if(Math.hypot(target.x-f.x,target.y-f.y)<16){target.eaten=true;f.hunger=clamp(f.hunger-.45,0,1);ripple(f.x,f.y);sfx.pop();
+    for(let i=0;i<5;i++)particles.push({x:f.x,y:f.y,vx:R(-25,25),vy:R(-45,-10),t:0,col:'#ffe9a8'})}}
+  else{const g=pondGeom();
+   if(schoolCenter.x===0){schoolCenter.x=schoolCenter.tx=g.cx;schoolCenter.y=schoolCenter.ty=g.cy}
+   if(f.homeA==null)assignHome(f,S.fish.indexOf(f));
+   const a=f.homeA+schoolCenter.rot,rr=f.homeR*(1+Math.sin(T*.35+f.seed)*.05);
+   f.tx=schoolCenter.x+Math.cos(a)*g.rx*.88*rr;
+   f.ty=schoolCenter.y+Math.sin(a)*g.ry*.84*rr}
+  // smooth velocity steering (arrive + boundary push, never flips)
+  if(f.vx==null){f.vx=R(-12,12);f.vy=R(-7,7)}
+  const dxT=f.tx-f.x,dyT=f.ty-f.y,distT=Math.hypot(dxT,dyT);
+  const maxSp=(target?52:30)*(f.age<50?.7:1);
+  const wantSp=distT>70?maxSp:maxSp*Math.max(.22,distT/70);
+  let dvx=distT>1?dxT/distT*wantSp:0,dvy=distT>1?dyT/distT*wantSp*.8:0;
+  const gB=pondGeom(),ex=(f.x-gB.cx)/gB.rx,ey=(f.y-gB.cy)/gB.ry,ed=ex*ex+ey*ey;
+  if(ed>.72){dvx-=ex*(ed-.72)*260;dvy-=ey*(ed-.72)*190}
+  const steer=target?2.6:1.5;
+  f.vx+=(dvx-f.vx)*Math.min(1,steer*simDt);
+  f.vy+=(dvy-f.vy)*Math.min(1,steer*simDt);
+  // gentle separation
+  for(let j=0;j<S.fish.length;j++){const o=S.fish[j];if(o===f)continue;
+   const dx=f.x-o.x,dy=f.y-o.y,d2=dx*dx+dy*dy;
+   if(d2>0.01&&d2<784){const d=Math.sqrt(d2);f.vx+=dx/d*(28-d)*1.1*simDt;f.vy+=dy/d*(28-d)*.8*simDt}}
+  f.x+=f.vx*simDt;f.y+=f.vy*simDt;
+  const spd=Math.hypot(f.vx,f.vy);
+  if(spd>3){const wantA=Math.atan2(f.vy,f.vx);let da=wantA-f.ang;
+   while(da>Math.PI)da-=Math.PI*2;while(da<-Math.PI)da+=Math.PI*2;
+   f.ang+=clamp(da,-3.2*simDt,3.2*simDt)}
+  // breeding
+  if(f.age>90&&f.hunger<.45&&S.algae<.55&&S.fish.length<cap&&Math.random()<simDt*.0016){
+   const mate=S.fish.find(o=>o!==f&&o.type===f.type&&o.age>90);
+   if(mate){const baby=addFish(f.type,f.x+R(-20,20),f.y+R(-12,12),0);baby.hunger=.3;
+    floater(f.x,f.y-26,'💕 baby '+t.name+'!','#f8bbd0');toast('💕 A baby '+t.name+' was born!');checkQuest()}}
+ });
+ for(let i=foods.length-1;i>=0;i--){foods[i].t+=simDt;if(foods[i].eaten||foods[i].t>26)foods.splice(i,1)}
+ // plants spread slowly
+ S.plants.forEach(p=>{p.age+=simDt;if(p.age>120&&cover()<.8&&Math.random()<simDt*.0007){addPlant(p.type);toast('🌱 A '+(PLANTS.find(t=>t.id===p.type)||{}).name+' spread!')}});
+ // wildlife
+ if(Math.random()<simDt*(.006+cover()*.02+beauty()*.00006)){
+  const kind=pick(['frog','dragonfly','duck','bird','butterfly']);
+  const p=randPondPoint(70);wildlife.push({kind,x:p.x,y:p.y,t:0,life:R(14,26),seed:R(0,99),ang:R(0,6.28)});
+  const names={frog:'🐸 A frog moved in!',dragonfly:'🦋 A dragonfly is hunting over the water',duck:'🦆 A duck paddled in!',bird:'🐦 A songbird stopped by',butterfly:'🦋 A butterfly is visiting'};
+  toast(names[kind]);
+  if(Math.random()<.4){const g=randPondPoint(60);wildlife.push({kind:'gem',x:g.x,y:g.y,t:0,life:60,seed:R(0,99),ang:0});toast('💎 Wildlife left a gem — tap it!')}
+ }
+ for(let i=wildlife.length-1;i>=0;i--){const w=wildlife[i];w.t+=simDt;
+  if(w.kind==='dragonfly'||w.kind==='butterfly'||w.kind==='bird'){w.ang+=R(-1,1)*simDt;w.x+=Math.cos(w.ang)*55*simDt;w.y+=Math.sin(w.ang)*34*simDt;
+   if(!inPond(w.x,w.y,-40))w.ang+=Math.PI}
+  if(w.kind==='duck'){w.ang+=R(-.4,.4)*simDt;w.x+=Math.cos(w.ang)*16*simDt;w.y+=Math.sin(w.ang)*10*simDt;if(Math.random()<simDt*.4)ripple(w.x,w.y)}
+  if(w.t>w.life)wildlife.splice(i,1)}
+ // visitors pay admission
+ lastVisitor+=simDt;
+ const visitorRate=26-Math.min(16,beauty()*.08);
+ if(lastVisitor>visitorRate&&S.hour>7&&S.hour<20){lastVisitor=0;
+  const pay=Math.max(1,Math.round(beauty()*.14*(S.decor.some(d=>d.type==='dock')?1.6:1)));
+  S.money+=pay;const g=pondGeom();floater(g.cx+R(-90,90),g.cy-g.ry-26,'🎟️ +$'+pay,'#a5d6a7');sfx.coin();save()}
+ if(Math.random()<simDt*.25){const p=randPondPoint(50);ripple(p.x,p.y)}
+ ripples.forEach(r=>{r.t+=simDt;r.r+=26*simDt});for(let i=ripples.length-1;i>=0;i--)if(ripples[i].t>1.4)ripples.splice(i,1);
+ particles.forEach(p=>{p.t+=simDt;p.x+=p.vx*simDt;p.y+=p.vy*simDt;p.vy+=130*simDt});
+ for(let i=particles.length-1;i>=0;i--)if(particles[i].t>.8)particles.splice(i,1);
+ floaters.forEach(f=>{f.t+=simDt;f.y-=24*simDt});for(let i=floaters.length-1;i>=0;i--)if(floaters[i].t>2.2)floaters.splice(i,1);
+ clouds.forEach(c=>{c.x+=c.v*simDt*(weather==='rain'?2.4:1);if(c.x>1.25)c.x=-.25});
+}
+function checkQuest(){
+ while(S.quest<QUESTS.length&&QUESTS[S.quest].check(S)){
+  const q=QUESTS[S.quest];S.money+=q.reward;S.quest++;
+  toast('⭐ Quest complete: '+q.text+' (+$'+q.reward+')');sfx.quest();save()}
+ renderQuest();
+}
+function renderQuest(){const el=document.getElementById('quest');
+ if(S.quest>=QUESTS.length){el.innerHTML='🏆 <b>Pond Master!</b> All quests complete.';return}
+ const q=QUESTS[S.quest];el.innerHTML='⭐ Quest: <b>'+q.text+'</b><br>Reward $'+q.reward}
+
+// ---------- drawing ----------
+function lerp(a,b,t){return a+(b-a)*t}
+function mixc(c1,c2,t){return[Math.round(lerp(c1[0],c2[0],t)),Math.round(lerp(c1[1],c2[1],t)),Math.round(lerp(c1[2],c2[2],t))]}
+function rgb(c,a){return 'rgba('+c[0]+','+c[1]+','+c[2]+','+(a==null?1:a)+')'}
+function daylight(){const h=S.hour;if(h>7&&h<18)return 1;if(h>5.5&&h<=7)return(h-5.5)/1.5;if(h>=18&&h<19.5)return 1-(h-18)/1.5;return 0}
+function ellipse(x,y,rx,ry){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2)}
+function drawTree(x,y,s,dl){
+ ctx.fillStyle=rgb(mixc([40,26,18],[101,67,38],dl));
+ ctx.beginPath();ctx.moveTo(x-7*s,y);ctx.quadraticCurveTo(x-3*s,y-52*s,x-14*s,y-84*s);ctx.lineTo(x-4*s,y-86*s);
+ ctx.quadraticCurveTo(x,y-58*s,x+5*s,y-88*s);ctx.lineTo(x+15*s,y-84*s);ctx.quadraticCurveTo(x+4*s,y-50*s,x+8*s,y);ctx.closePath();ctx.fill();
+ const greens=[[34,84,44],[46,110,56],[62,140,72]];
+ for(let i=0;i<7;i++){const a=i/7*Math.PI*2,bx=x+Math.cos(a)*30*s,by=y-104*s+Math.sin(a)*20*s;
+  ctx.fillStyle=rgb(mixc([14,34,22],greens[i%3],dl));ellipse(bx,by,34*s,26*s);ctx.fill()}
+ ctx.fillStyle=rgb(mixc([20,48,30],[84,168,92],dl));ellipse(x,y-112*s,38*s,28*s);ctx.fill();
+}
+function drawFish(f){
+ const t=FISH.find(x=>x.id===f.type),g=pondGeom();
+ const depth=.72+.45*((f.y-(g.cy-g.ry))/(2*g.ry));
+ const grow=f.age<50?.45+.55*(f.age/50):1;
+ const L=44*t.size*grow*depth,Hh=17*t.size*grow*depth;
+ const wag=Math.sin(T*7+f.seed)*.35;
+ ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.ang);ctx.scale(1,.82);
+ ctx.fillStyle='rgba(0,20,30,.28)';ellipse(2,7,L*.52,Hh*.5);ctx.fill();
+ // tail
+ ctx.fillStyle=t.fin;ctx.save();ctx.translate(-L*.44,0);ctx.rotate(wag);
+ ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(-L*.34,-Hh*.85,-L*.42,-Hh*.95);
+ ctx.quadraticCurveTo(-L*.3,0,-L*.42,Hh*.95);ctx.quadraticCurveTo(-L*.34,Hh*.85,0,0);ctx.fill();ctx.restore();
+ // body
+ const grad=ctx.createLinearGradient(0,-Hh,0,Hh);
+ grad.addColorStop(0,'rgba(255,255,255,.75)');grad.addColorStop(.35,t.body);grad.addColorStop(1,t.fin);
+ ctx.fillStyle=grad;ctx.beginPath();
+ ctx.moveTo(L*.55,0);ctx.quadraticCurveTo(L*.28,-Hh*.62,-L*.18,-Hh*.5);
+ ctx.quadraticCurveTo(-L*.5,-Hh*.25,-L*.5,0);ctx.quadraticCurveTo(-L*.5,Hh*.25,-L*.18,Hh*.5);
+ ctx.quadraticCurveTo(L*.28,Hh*.62,L*.55,0);ctx.fill();
+ // patterns
+ ctx.save();ctx.clip();
+ if(t.pattern==='spots'){ctx.fillStyle=t.fin;[[-.2,-.2,.16],[.05,.18,.2],[.28,-.12,.13],[-.38,.12,.12]].forEach(s=>{ellipse(L*s[0],Hh*s[1],L*s[2],Hh*s[2]*1.4);ctx.fill()})}
+ if(t.pattern==='stripe'){ctx.fillStyle=t.fin;[-.3,-.05,.2].forEach(x=>ctx.fillRect(L*x,-Hh,L*.09,Hh*2))}
+ if(t.pattern==='shell'){ctx.fillStyle=t.fin;ellipse(-L*.05,0,L*.34,Hh*.52);ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=2;ellipse(-L*.05,0,L*.24,Hh*.38);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-L*.39,0);ctx.lineTo(L*.29,0);ctx.stroke()}
+ if(t.pattern==='tail'||t.pattern==='gills'){ctx.fillStyle=t.fin;ctx.globalAlpha=.75;
+  ctx.beginPath();ctx.moveTo(-L*.1,-Hh*.4);ctx.quadraticCurveTo(-L*.35,-Hh*1.25,-L*.62,-Hh*1.1);
+  ctx.quadraticCurveTo(-L*.4,-Hh*.3,-L*.2,0);ctx.quadraticCurveTo(-L*.4,Hh*.3,-L*.62,Hh*1.1);
+  ctx.quadraticCurveTo(-L*.35,Hh*1.25,-L*.1,Hh*.4);ctx.closePath();ctx.fill();ctx.globalAlpha=1}
+ ctx.restore();
+ // fin + eye
+ ctx.fillStyle=t.fin;ctx.beginPath();ctx.moveTo(L*.02,Hh*.25);ctx.quadraticCurveTo(-L*.12,Hh*.85,L*.16,Hh*.5);ctx.closePath();ctx.fill();
+ if(t.pattern==='whisker'){ctx.strokeStyle='rgba(30,30,30,.7)';ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.moveTo(L*.5,-2);ctx.quadraticCurveTo(L*.78,-Hh*.5,L*.9,-Hh*.35);
+  ctx.moveTo(L*.5,2);ctx.quadraticCurveTo(L*.78,Hh*.5,L*.9,Hh*.35);ctx.stroke()}
+ ctx.fillStyle='#fff';ellipse(L*.36,-Hh*.16,4.4,4.4);ctx.fill();
+ ctx.fillStyle='#14202a';ellipse(L*.38,-Hh*.16,2.4,2.4);ctx.fill();
+ ctx.fillStyle='#fff';ellipse(L*.4,-Hh*.24,1,1);ctx.fill();
+ ctx.restore();
+ if(f.crystal){ctx.font='16px Georgia';ctx.textAlign='center';ctx.fillText('💎',f.x,f.y-Hh-14)}
+ if(f.hunger>.82){ctx.font='15px Georgia';ctx.textAlign='center';ctx.fillText('💭',f.x,f.y-Hh-12)}
+}
+function drawPlant(p){
+ const t=PLANTS.find(x=>x.id===p.type),bob=Math.sin(T*1.4+p.seed)*1.6;
+ ctx.save();ctx.translate(p.x,p.y+bob);
+ if(p.type==='reed'||p.type==='cattail'){
+  for(let i=-2;i<=2;i++){ctx.strokeStyle=i%2?'#3e7d44':'#57a05e';ctx.lineWidth=3.4;ctx.lineCap='round';
+   ctx.beginPath();ctx.moveTo(i*6,8);ctx.quadraticCurveTo(i*8,-22,i*11+Math.sin(T*1.8+p.seed+i)*4,-44-Math.abs(i)*-4);ctx.stroke();
+   if(p.type==='cattail'&&i%2===0){ctx.fillStyle='#7a4a21';ellipse(i*11+Math.sin(T*1.8+p.seed+i)*4,-40,4,11);ctx.fill()}}
+ }else{
+  const r=p.type==='lotus'?30:p.type==='hyacinth'?22:26;
+  for(let i=0;i<3;i++){const a=p.seed+i*2.2,px=Math.cos(a)*r*.55,py=Math.sin(a)*r*.3;
+   ctx.fillStyle=i?'#3f9150':'#54b368';ctx.beginPath();
+   ctx.moveTo(px,py);ctx.arc(px,py,r*.62,a+.5,a+Math.PI*1.72);ctx.closePath();ctx.fill();
+   ctx.strokeStyle='rgba(20,70,35,.5)';ctx.lineWidth=1.4;ctx.stroke()}
+  if(p.type==='lily'||p.type==='lotus'||p.type==='hyacinth'){
+   const col=p.type==='hyacinth'?'#b39ddb':p.type==='lotus'?'#fff3f6':'#f8a5c2';
+   for(let i=0;i<6;i++){const a=i/6*Math.PI*2;ctx.fillStyle=col;
+    ellipse(Math.cos(a)*7,Math.sin(a)*4.4-3,7,4.6);ctx.fill()}
+   ctx.fillStyle='#ffd54f';ellipse(0,-3,4.6,3.6);ctx.fill()}
+ }
+ ctx.restore();
+}
+function drawDecor(d,dl){
+ ctx.save();ctx.translate(d.x,d.y);
+ const stone=rgb(mixc([52,58,64],[128,138,146],dl)),wood=rgb(mixc([52,36,22],[133,94,56],dl));
+ if(d.type==='rock'){[[-22,4,26,17],[4,-4,34,22],[28,6,22,14]].forEach(r=>{ctx.fillStyle=stone;ellipse(r[0],r[1],r[2],r[3]);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.22)';ellipse(r[0]-r[2]*.3,r[1]-r[3]*.35,r[2]*.45,r[3]*.35);ctx.fill()})}
+ if(d.type==='log'){ctx.fillStyle=wood;ctx.beginPath();ctx.roundRect(-52,-11,104,22,11);ctx.fill();
+  ctx.fillStyle=rgb(mixc([80,58,36],[190,150,100],dl));ellipse(52,0,10,11);ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.3)';ellipse(52,0,6,7);ctx.stroke();
+  ctx.fillStyle='#57a05e';ellipse(-24,-11,20,6);ctx.fill();ellipse(16,-12,15,5);ctx.fill()}
+ if(d.type==='lantern'){ctx.fillStyle=stone;ctx.fillRect(-7,-6,14,34);ctx.fillRect(-17,-16,34,12);
+  ctx.beginPath();ctx.moveTo(-24,-16);ctx.lineTo(0,-34);ctx.lineTo(24,-16);ctx.closePath();ctx.fill();
+  const glow=dl<.6?1:.25;ctx.fillStyle='rgba(255,190,80,'+glow+')';ctx.fillRect(-9,-13,18,8);
+  if(dl<.6){const gr=ctx.createRadialGradient(0,-9,2,0,-9,54);gr.addColorStop(0,'rgba(255,190,80,.5)');gr.addColorStop(1,'rgba(255,190,80,0)');ctx.fillStyle=gr;ellipse(0,-9,54,54);ctx.fill()}}
+ if(d.type==='bridge'){ctx.strokeStyle='#b03a2e';ctx.lineWidth=9;ctx.lineCap='round';
+  ctx.beginPath();ctx.arc(0,26,86,Math.PI*1.12,Math.PI*1.88);ctx.stroke();
+  ctx.lineWidth=5;ctx.beginPath();ctx.arc(0,26,86,Math.PI*1.12,Math.PI*1.88);ctx.stroke();
+  for(let i=0;i<=6;i++){const a=Math.PI*(1.14+i*.12),x=Math.cos(a)*86,y=26+Math.sin(a)*86;
+   ctx.strokeStyle='#8e2f24';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x,y+4);ctx.lineTo(x,y-17);ctx.stroke()}
+  ctx.strokeStyle='#d35450';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,8,86,Math.PI*1.14,Math.PI*1.86);ctx.stroke()}
+ if(d.type==='fountain'){ctx.fillStyle=stone;ellipse(0,10,40,13);ctx.fill();ctx.fillRect(-6,-26,12,38);
+  ellipse(0,-26,19,7);ctx.fill();
+  ctx.strokeStyle='rgba(170,225,255,.85)';ctx.lineWidth=2.6;
+  for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(0,-32);
+   ctx.quadraticCurveTo(i*17,-58-Math.abs(i)*-5,i*27,-8);ctx.stroke()}
+  if(Math.random()<.5)ripple(d.x+R(-34,34),d.y+R(2,16))}
+ if(d.type==='waterfall'){ctx.fillStyle=stone;[[-30,8,30,20],[26,4,36,24],[0,-16,34,20]].forEach(r=>{ellipse(r[0],r[1],r[2],r[3]);ctx.fill()});
+  const wg=ctx.createLinearGradient(0,-34,0,26);wg.addColorStop(0,'rgba(210,240,255,.95)');wg.addColorStop(1,'rgba(120,200,245,.55)');
+  ctx.fillStyle=wg;ctx.beginPath();ctx.moveTo(-13,-30);ctx.lineTo(13,-30);ctx.lineTo(19,24);ctx.lineTo(-19,24);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=2;
+  for(let i=0;i<4;i++){const x=-11+i*7+Math.sin(T*9+i)*1.6;ctx.beginPath();ctx.moveTo(x,-28);ctx.lineTo(x+3,22);ctx.stroke()}
+  if(Math.random()<.7)ripple(d.x+R(-26,26),d.y+R(16,28),1)}
+ if(d.type==='pagoda'){ctx.fillStyle='#8e2f24';ctx.fillRect(-21,-8,42,38);
+  ctx.fillStyle='#f3e2c2';ctx.fillRect(-14,-2,28,26);
+  [[-34,-10,68],[-27,-34,54],[-19,-54,38]].forEach((r,i)=>{ctx.fillStyle='#37474f';
+   ctx.beginPath();ctx.moveTo(r[0],r[1]);ctx.quadraticCurveTo(0,r[1]-17,-r[0],r[1]);ctx.lineTo(-r[0]+7,r[1]+6);ctx.lineTo(r[0]+7,r[1]+6);ctx.closePath();ctx.fill();
+   if(i<2){ctx.fillStyle='#8e2f24';ctx.fillRect(-16+i*3,r[1]-22,32-i*6,15)}});
+  ctx.fillStyle='#ffd54f';ellipse(0,-72,4,6);ctx.fill();
+  if(dl<.6){ctx.fillStyle='rgba(255,190,80,.9)';ctx.fillRect(-8,4,16,13)}}
+ if(d.type==='dock'){ctx.fillStyle=wood;for(let i=0;i<6;i++)ctx.fillRect(-8+i*15,-9,13,34);
+  ctx.fillStyle='rgba(0,0,0,.25)';for(let i=0;i<6;i++)ctx.fillRect(-8+i*15,20,13,5);
+  ctx.fillStyle=wood;ctx.fillRect(-12,-14,96,7);
+  ctx.strokeStyle='#5d4037';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(66,-12);ctx.lineTo(104,-52);ctx.stroke();
+  ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(104,-52);ctx.lineTo(104,-8+Math.sin(T*2.4)*3);ctx.stroke();
+  ctx.fillStyle='#e5484d';ellipse(104,-8+Math.sin(T*2.4)*3,3.4,3.4);ctx.fill()}
+ ctx.restore();
+}
+function drawWildlife(w){
+ ctx.save();ctx.translate(w.x,w.y);
+ if(w.kind==='gem'){const bob=Math.sin(T*3+w.seed)*3;ctx.translate(0,bob);
+  const gr=ctx.createRadialGradient(0,0,1,0,0,26);gr.addColorStop(0,'rgba(190,160,255,.65)');gr.addColorStop(1,'rgba(190,160,255,0)');
+  ctx.fillStyle=gr;ellipse(0,0,26,26);ctx.fill();
+  ctx.fillStyle='#b39ddb';ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(10,-3);ctx.lineTo(0,15);ctx.lineTo(-10,-3);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#d9c8ff';ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(10,-3);ctx.lineTo(-10,-3);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#fff';ctx.lineWidth=1.6;ctx.stroke()}
+ if(w.kind==='frog'){ctx.fillStyle='#43a047';ellipse(0,2,17,12);ctx.fill();
+  ellipse(-9,-9,7,7);ellipse(9,-9,7,7);ctx.fill();
+  ctx.fillStyle='#fff';ellipse(-9,-10,4.6,4.6);ellipse(9,-10,4.6,4.6);ctx.fill();
+  ctx.fillStyle='#14202a';ellipse(-9,-10,2.4,2.4);ellipse(9,-10,2.4,2.4);ctx.fill();
+  ctx.strokeStyle='#1b5e20';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,2,9,.25,Math.PI-.25);ctx.stroke();
+  ctx.fillStyle='#a5d6a7';ellipse(0,7,10,6);ctx.fill()}
+ if(w.kind==='duck'){ctx.scale(Math.cos(w.ang)<0?-1:1,1);
+  ctx.fillStyle='#f5f5f5';ellipse(0,0,24,14);ctx.fill();
+  ctx.beginPath();ctx.moveTo(-20,-3);ctx.lineTo(-34,-13);ctx.lineTo(-24,4);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#43a047';ellipse(17,-13,10,10);ctx.fill();
+  ctx.fillStyle='#ffb300';ctx.beginPath();ctx.moveTo(25,-14);ctx.lineTo(39,-10);ctx.lineTo(25,-6);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#14202a';ellipse(20,-15,2.2,2.2);ctx.fill();
+  ctx.fillStyle='#e0e0e0';ellipse(-3,1,14,8);ctx.fill()}
+ if(w.kind==='dragonfly'||w.kind==='butterfly'||w.kind==='bird'){
+  const flap=Math.sin(T*26+w.seed)*.8;ctx.translate(0,Math.sin(T*3+w.seed)*5-16);
+  if(w.kind==='bird'){ctx.fillStyle='#42a5f5';ellipse(0,0,15,9);ctx.fill();ellipse(13,-6,7,7);ctx.fill();
+   ctx.fillStyle='#ffb300';ctx.beginPath();ctx.moveTo(19,-7);ctx.lineTo(28,-4);ctx.lineTo(19,-2);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#1e88e5';ctx.save();ctx.rotate(-flap*.5);ellipse(-3,-7,14,5);ctx.fill();ctx.restore();
+   ctx.fillStyle='#14202a';ellipse(15,-7,1.8,1.8);ctx.fill()}
+  else{const col=w.kind==='dragonfly'?'rgba(120,220,255,.75)':'rgba(248,165,194,.9)';
+   ctx.fillStyle=col;
+   ctx.save();ctx.rotate(-.5-flap*.45);ellipse(-13,-4,15,5.4);ctx.fill();ctx.restore();
+   ctx.save();ctx.rotate(.5+flap*.45);ellipse(13,-4,15,5.4);ctx.fill();ctx.restore();
+   ctx.fillStyle=w.kind==='dragonfly'?'#00838f':'#6a1b4d';ellipse(0,0,3.4,13);ctx.fill();
+   ellipse(0,-13,4,4);ctx.fill()}}
+ ctx.restore();
+}
+function draw(){
+ const dl=daylight(),g=pondGeom();
+ // sky
+ const skyTop=mixc([10,18,44],[74,164,224],dl),skyBot=mixc([26,38,70],[196,236,250],dl);
+ const sg=ctx.createLinearGradient(0,0,0,H*.55);sg.addColorStop(0,rgb(skyTop));sg.addColorStop(1,rgb(skyBot));
+ ctx.fillStyle=sg;ctx.fillRect(0,0,W,H);
+ if(dl<.85){stars.forEach(s=>{ctx.fillStyle='rgba(255,255,255,'+((.85-dl)*(.45+.55*Math.abs(Math.sin(T*1.6+s.tw))))+')';
+  ellipse(s.x*W,s.y*H,s.r,s.r);ctx.fill()})}
+ // sun / moon
+ const sunA=(S.hour-6)/12*Math.PI,sunX=W*.5-Math.cos(sunA)*W*.42,sunY=H*.46-Math.sin(sunA)*H*.38;
+ if(S.hour>5.4&&S.hour<19.6){const gr=ctx.createRadialGradient(sunX,sunY,4,sunX,sunY,90);
+  gr.addColorStop(0,'rgba(255,236,160,.95)');gr.addColorStop(.32,'rgba(255,205,80,.75)');gr.addColorStop(1,'rgba(255,205,80,0)');
+  ctx.fillStyle=gr;ellipse(sunX,sunY,90,90);ctx.fill();
+  ctx.fillStyle='#ffe082';ellipse(sunX,sunY,27,27);ctx.fill()}
+ const moonA=((S.hour+24-19)%24)/11*Math.PI,moonX=W*.5-Math.cos(moonA)*W*.4,moonY=H*.42-Math.sin(moonA)*H*.34;
+ if(dl<.6){ctx.fillStyle='#f5f0dc';ellipse(moonX,moonY,21,21);ctx.fill();
+  ctx.fillStyle=rgb(skyTop);ellipse(moonX+9,moonY-5,18,18);ctx.fill()}
+ clouds.forEach(c=>{const x=c.x*W,y=c.y*H,s=c.s*(weather==='rain'?1.25:1);
+  ctx.fillStyle=weather==='rain'?'rgba(90,105,120,.88)':'rgba(255,255,255,'+(.35+.55*dl)+')';
+  [[0,0,46,22],[34,4,36,17],[-36,5,34,16],[8,-11,34,18]].forEach(p=>{ellipse(x+p[0]*s,y+p[1]*s,p[2]*s,p[3]*s);ctx.fill()})});
+ // hills
+ ctx.fillStyle=rgb(mixc([16,40,30],[86,150,92],dl));
+ ctx.beginPath();ctx.moveTo(0,H*.42);
+ for(let x=0;x<=W;x+=40)ctx.lineTo(x,H*.42-Math.sin(x*.006+2)*26-Math.sin(x*.013)*11);
+ ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();
+ ctx.fillStyle=rgb(mixc([12,34,24],[64,128,74],dl));
+ ctx.beginPath();ctx.moveTo(0,H*.5);
+ for(let x=0;x<=W;x+=40)ctx.lineTo(x,H*.5-Math.sin(x*.008)*18);
+ ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();
+ drawTree(W*.07,H*.56,Math.min(1.15,W/900),dl);
+ drawTree(W*.94,H*.54,Math.min(1.3,W/820),dl);
+ drawTree(W*.17,H*.5,.62,dl);drawTree(W*.84,H*.48,.55,dl);
+ // grass bank
+ const gg=ctx.createLinearGradient(0,H*.48,0,H);
+ gg.addColorStop(0,rgb(mixc([18,48,30],[104,184,92],dl)));gg.addColorStop(1,rgb(mixc([10,32,20],[58,128,64],dl)));
+ ctx.fillStyle=gg;ctx.fillRect(0,H*.52,W,H*.48);
+ // flowers on bank
+ for(let i=0;i<46;i++){const x=((i*173)%1000)/1000*W,y=H*.54+((i*97)%1000)/1000*H*.42;
+  if(inPond(x,y,-26))continue;ctx.fillStyle=['#f8a5c2','#ffd54f','#fff','#b39ddb'][i%4];
+  ellipse(x,y,3.2,3.2);ctx.fill();ctx.fillStyle='#ffb300';ellipse(x,y,1.3,1.3);ctx.fill()}
+ // sand rim + pond
+ ctx.fillStyle=rgb(mixc([74,62,44],[226,205,160],dl));ellipse(g.cx,g.cy+7,g.rx+20,g.ry+17);ctx.fill();
+ ctx.fillStyle=rgb(mixc([52,46,34],[196,172,126],dl));ellipse(g.cx,g.cy+4,g.rx+9,g.ry+8);ctx.fill();
+ const algaeCol=mixc([24,110,140],[74,140,66],S.algae);
+ const wg=ctx.createRadialGradient(g.cx-g.rx*.35,g.cy-g.ry*.55,20,g.cx,g.cy,g.rx);
+ wg.addColorStop(0,rgb(mixc([16,60,86],[126,216,240],dl)));
+ wg.addColorStop(.55,rgb(mixc([10,44,70],algaeCol,dl)));
+ wg.addColorStop(1,rgb(mixc([6,28,48],[26,96,130],dl)));
+ ctx.fillStyle=wg;ellipse(g.cx,g.cy,g.rx,g.ry);ctx.fill();
+ ctx.save();ellipse(g.cx,g.cy,g.rx,g.ry);ctx.clip();
+ // light sparkles
+ ctx.strokeStyle='rgba(255,255,255,'+(.1+.24*dl)+')';ctx.lineWidth=2.4;ctx.lineCap='round';
+ for(let i=0;i<26;i++){const x=g.cx-g.rx+((i*211+T*13*(1+i%3))%(g.rx*2)),y=g.cy-g.ry+((i*89)%(g.ry*1.7));
+  if(!inPond(x,y,14))continue;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+17+(i%4)*6,y);ctx.stroke()}
+ // algae patches
+ if(S.algae>.14){ctx.fillStyle='rgba(96,170,70,'+Math.min(.5,S.algae*.55)+')';
+  for(let i=0;i<Math.floor(S.algae*22);i++){const x=g.cx+Math.sin(i*39.7)*g.rx*.78,y=g.cy+Math.cos(i*27.3)*g.ry*.72;
+   ellipse(x,y,26+(i%4)*11,11+(i%3)*5);ctx.fill()}}
+ ripples.forEach(r=>{ctx.strokeStyle='rgba(255,255,255,'+Math.max(0,.55-r.t*.4)+')';ctx.lineWidth=2;
+  ellipse(r.x,r.y,r.r,r.r*.42);ctx.stroke();ellipse(r.x,r.y,r.r*.62,r.r*.26);ctx.stroke()});
+ foods.forEach(f=>{ctx.fillStyle='#d8a860';ellipse(f.x,f.y+Math.sin(T*4+f.x)*1.4,4.6,3.6);ctx.fill();
+  ctx.fillStyle='#a8742c';ellipse(f.x-1,f.y-1,1.8,1.4);ctx.fill()});
+ const sorted=[...S.decor.map(d=>({y:d.y,k:'d',o:d})),...S.plants.map(p=>({y:p.y,k:'p',o:p})),
+  ...S.fish.map(f=>({y:f.y,k:'f',o:f})),...wildlife.map(w=>({y:w.y,k:'w',o:w}))].sort((a,b)=>a.y-b.y);
+ sorted.forEach(it=>{if(it.k==='d')drawDecor(it.o,dl);else if(it.k==='p')drawPlant(it.o);
+  else if(it.k==='f')drawFish(it.o);else drawWildlife(it.o)});
+ particles.forEach(p=>{ctx.fillStyle=p.col;ellipse(p.x,p.y,3,3);ctx.fill()});
+ ctx.restore();
+ // rim reeds + rocks foreground
+ for(let i=0;i<15;i++){const a=Math.PI*(.08+i*.06),x=g.cx+Math.cos(a)*(g.rx+13),y=g.cy+Math.sin(a)*(g.ry+9);
+  ctx.strokeStyle=rgb(mixc([20,60,34],[70,150,80],dl));ctx.lineWidth=3.4;ctx.lineCap='round';
+  for(let j=-1;j<=1;j++){ctx.beginPath();ctx.moveTo(x+j*5,y+6);
+   ctx.quadraticCurveTo(x+j*7,y-22,x+j*10+Math.sin(T*1.7+i+j)*4,y-40-((i+j)%3)*7);ctx.stroke()}}
+ if(weather==='rain'){ctx.strokeStyle='rgba(180,220,255,.55)';ctx.lineWidth=1.8;
+  for(let i=0;i<90;i++){const x=((i*137+T*620)%(W+80))-40,y=((i*89+T*880)%(H+60))-30;
+   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-6,y+17);ctx.stroke()}}
+ if(dl<.45){for(let i=0;i<22;i++){const x=(Math.sin(i*47.3+T*.24)*.5+.5)*W,y=H*.45+((i*61)%100)/100*H*.45+Math.sin(T*1.8+i)*9;
+   const a=.35+.65*Math.abs(Math.sin(T*2.2+i*1.7));
+   const gr=ctx.createRadialGradient(x,y,0,x,y,13);gr.addColorStop(0,'rgba(255,240,150,'+a+')');gr.addColorStop(1,'rgba(255,240,150,0)');
+   ctx.fillStyle=gr;ellipse(x,y,13,13);ctx.fill()}}
+ floaters.forEach(f=>{ctx.font='bold 17px Georgia';ctx.textAlign='center';
+  ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.55)';ctx.strokeText(f.text,f.x,f.y);
+  ctx.fillStyle=f.color;ctx.fillText(f.text,f.x,f.y)});
+ const vg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.42,W/2,H/2,Math.max(W,H)*.78);
+ vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.34)');
+ ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+}
+
+// ---------- UI ----------
+const $=id=>document.getElementById(id);
+function fmtHour(){let h=Math.floor(S.hour),m=Math.floor((S.hour-h)*60);const ap=h>=12?'PM':'AM';let hh=h%12;if(!hh)hh=12;
+ return (daylight()>.4?'☀️':daylight()>.05?'🌇':'🌙')+' Day '+S.day+' · '+hh+':'+String(m).padStart(2,'0')+' '+ap}
+function renderHUD(){
+ $('money').textContent='$'+Math.floor(S.money);$('gems').textContent=S.gems;$('clock').textContent=fmtHour();
+ $('bWater').style.width=Math.round((1-S.algae)*100)+'%';
+ $('bHappy').style.width=happiness()+'%';
+ $('bBeauty').style.width=clamp(beauty()/2,0,100)+'%';
+ $('counts').textContent='🐟 '+S.fish.length+'  🌿 '+S.plants.length+'  🏮 '+S.decor.length;
+}
+let shopTab='Fish';
+function renderShop(){
+ const tabs=['Fish','Plants','Decor','💎 Gems'];
+ $('shopTabs').innerHTML=tabs.map(t=>'<button class="tab'+(t===shopTab?' on':'')+'" data-tab="'+t+'">'+t+'</button>').join('');
+ document.querySelectorAll('#shopTabs .tab').forEach(b=>b.onclick=()=>{shopTab=b.dataset.tab;sfx.pop();renderShop()});
+ if(shopTab==='💎 Gems'){renderGemShop();return}
+ const list=shopTab==='Fish'?FISH:shopTab==='Plants'?PLANTS:DECOR;
+ $('shopGrid').innerHTML=list.map(t=>{
+  const owned=shopTab==='Fish'?S.fish.filter(f=>f.type===t.id).length:shopTab==='Plants'?S.plants.filter(p=>p.type===t.id).length:S.decor.filter(d=>d.type===t.id).length;
+  const desc=shopTab==='Fish'?(t.cleaner?'Eats algae, keeps water clear':'Grows up, breeds, sells for ~$'+Math.round(t.price*1.5)):t.desc;
+  return '<div class="card"><div class="emo">'+t.emo+'</div><h3>'+t.name+'</h3><p>'+desc+(owned?' · owned ×'+owned:'')+'</p>'+
+   '<button data-buy="'+t.id+'" '+(S.money<t.price?'disabled':'')+'>Buy $'+t.price+'</button></div>'}).join('');
+ document.querySelectorAll('#shopGrid [data-buy]').forEach(b=>b.onclick=()=>buy(b.dataset.buy));
+}
+
+const GEM_ITEMS=[
+ {id:'trade',emo:'💵',name:'Trade a Gem',cost:1,desc:'Sell 1 gem for $30 cash'},
+ {id:'feast',emo:'🍞',name:'Golden Feast',cost:2,desc:'Every fish fully fed and happy'},
+ {id:'crystal',emo:'✨',name:'Crystal Water',cost:3,desc:'Algae gone, water sparkling'},
+ {id:'breed',emo:'💕',name:'Love Potion',cost:4,desc:'Two adult fish make a baby now'},
+ {id:'crystalkoi',emo:'💎',name:'Crystal Koi',cost:6,desc:'A rare gem-scaled koi, sells for $400'},
+];
+function renderGemShop(){
+ $('shopGrid').innerHTML=GEM_ITEMS.map(t=>
+  '<div class="card"><div class="emo">'+t.emo+'</div><h3>'+t.name+'</h3><p>'+t.desc+'</p>'+
+  '<button data-gem="'+t.id+'" '+(S.gems<t.cost?'disabled':'')+'>Buy 💎'+t.cost+'</button></div>').join('')
+  +'<div class="card"><div class="emo">💎</div><h3>Your gems: '+S.gems+'</h3><p>Wildlife sometimes drops a gem in the pond — tap it to collect. Prettier ponds attract more wildlife.</p></div>';
+ document.querySelectorAll('#shopGrid [data-gem]').forEach(b=>b.onclick=()=>buyGem(b.dataset.gem));
+}
+function buyGem(id){const t=GEM_ITEMS.find(x=>x.id===id);
+ if(S.gems<t.cost){toast('Not enough gems');sfx.bad();return}
+ S.gems-=t.cost;sfx.quest();
+ if(id==='trade'){S.money+=30;toast('💵 Traded a gem for $30')}
+ if(id==='feast'){S.fish.forEach(f=>f.hunger=0);toast('🍞 Golden Feast! Every fish is stuffed and happy')}
+ if(id==='crystal'){S.algae=0;toast('✨ Crystal clear water!')}
+ if(id==='breed'){const adults=S.fish.filter(f=>f.age>50);
+  if(adults.length){const mom=pick(adults);addFish(mom.type,mom.x+18,mom.y+8,0);
+   floater(mom.x,mom.y-28,'💕 baby!','#f8bbd0');toast('💕 A baby '+(FISH.find(v=>v.id===mom.type)||{}).name+' was born!')}
+  else{S.gems+=t.cost;toast('No adult fish yet — gem refunded')}}
+ if(id==='crystalkoi'){const f=addFish('koiking',null,null,120);f.crystal=true;
+  floater(f.x,f.y-26,'💎 Crystal Koi!','#d9c8ff');toast('💎 A Crystal Koi joins the pond!')}
+ checkQuest();renderShop();save()}
+
+function buy(id){
+ const t=[...FISH,...PLANTS,...DECOR].find(x=>x.id===id);
+ if(S.money<t.price){toast('Not enough money for '+t.name);sfx.bad();return}
+ S.money-=t.price;sfx.buy();
+ if(FISH.includes(t)){const f=addFish(id);ripple(f.x,f.y,1);floater(f.x,f.y-24,t.emo+' '+t.name,'#b3e5fc')}
+ else if(PLANTS.includes(t)){addPlant(id);toast('🌱 Planted '+t.name)}
+ else{addDecor(id);toast(t.emo+' Placed '+t.name)}
+ checkQuest();renderShop();save();
+}
+$('shopBtn').onclick=()=>{ac();sfx.pop();$('shop').classList.toggle('show');renderShop()};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).classList.remove('show'));
+$('feedBtn').onclick=()=>{ac();if(S.money<3){toast('Feeding costs $3');sfx.bad();return}
+ S.money-=3;sfx.splash();const g=pondGeom();
+ for(let i=0;i<14;i++){const p=randPondPoint(70);foods.push({x:p.x,y:p.y,t:0});ripple(p.x,p.y)}
+ toast('🍞 Fish food scattered!');save()};
+$('cleanBtn').onclick=()=>{ac();if(S.money<8){toast('Cleaning costs $8');sfx.bad();return}
+ S.money-=8;S.algae=clamp(S.algae-.45,0,1);sfx.splash();
+ for(let i=0;i<10;i++){const p=randPondPoint(60);ripple(p.x,p.y,1)}
+ toast('🧺 Pond netted — water sparkling!');save()};
+$('sellBtn').onclick=()=>{ac();sellMode=!sellMode;$('sellBtn').classList.toggle('on',sellMode);
+ toast(sellMode?'💵 Sell mode ON — tap fish, plants or gems to sell':'Sell mode off');sfx.pop()};
+$('speedBtn').onclick=e=>{S.speed=S.speed===1?2:S.speed===2?4:1;e.target.textContent=S.speed===1?'▶':S.speed+'×';toast('Speed '+S.speed+'×')};
+$('soundBtn').onclick=e=>{muted=!muted;e.target.textContent=muted?'🔇':'🔊'};
+let resetArmed=false;
+$('resetBtn').onclick=e=>{if(!resetArmed){resetArmed=true;e.target.textContent='⚠️';toast('Tap again to erase this pond and start over');
+  setTimeout(()=>{resetArmed=false;e.target.textContent='↺'},3000);return}
+ S=freshState();addFish('goldfish',null,null,80);addFish('goldfish',null,null,80);addFish('minnow',null,null,80);
+ addPlant('lily');addPlant('reed');addDecor('rock');save();checkQuest();toast('🌱 A brand new pond!')};
+$('startBtn').onclick=()=>{ac();sfx.quest();S.started=true;$('intro').style.display='none';save();
+ toast('🐸 Welcome! Feed your fish, then open the Shop.')};
+if(S.started)$('intro').style.display='none';
+
+cv.addEventListener('pointerdown',e=>{
+ ac();const x=e.clientX,y=e.clientY;
+ // gems first
+ for(let i=wildlife.length-1;i>=0;i--){const w=wildlife[i];
+  if(w.kind==='gem'&&Math.hypot(w.x-x,w.y-y)<42){wildlife.splice(i,1);S.gems++;S.gemsTotal++;
+   const val=RI(9,18);S.money+=val;floater(x,y-20,'💎 +$'+val,'#d9c8ff');sfx.coin();checkQuest();save();return}}
+ // fish
+ let best=null,bd=52;
+ S.fish.forEach(f=>{const d=Math.hypot(f.x-x,f.y-y);if(d<bd){bd=d;best=f}});
+ if(best){const t=FISH.find(v=>v.id===best.type);
+  if(sellMode){const val=best.crystal?400:Math.round(t.price*(best.age>50?1.55:.75));
+   S.fish.splice(S.fish.indexOf(best),1);S.money+=val;
+   floater(x,y-22,'💵 +$'+val);sfx.coin();toast('Sold a '+t.name+' for $'+val);checkQuest();save()}
+  else{ripple(best.x,best.y,1);sfx.pop();
+   floater(best.x,best.y-30,t.emo+' '+(best.hunger>.7?'hungry!':best.age<50?'growing…':'happy!'),'#e1f5fe');
+   best.tx=x;best.ty=y}
+  return}
+ if(sellMode){let bp=null;bd=46;
+  S.plants.forEach(p=>{const d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;bp=p}});
+  if(bp){const t=PLANTS.find(v=>v.id===bp.type),val=Math.round(t.price*.9);
+   S.plants.splice(S.plants.indexOf(bp),1);S.money+=val;floater(x,y-22,'💵 +$'+val);sfx.coin();save();return}}
+ if(inPond(x,y,10)){ripple(x,y,1);sfx.splash();
+  S.fish.forEach(f=>{if(Math.hypot(f.x-x,f.y-y)<190){f.tx=x+R(-40,40);f.ty=y+R(-24,24)}})}
+});
+addEventListener('keydown',e=>{
+ if(e.key==='f'||e.key==='F')$('feedBtn').click();
+ if(e.key==='c'||e.key==='C')$('cleanBtn').click();
+ if(e.key==='s'||e.key==='S')$('shopBtn').click();
+ if(e.key==='Escape')$('shop').classList.remove('show');
+});
+setInterval(save,6000);
+renderQuest();renderHUD();
+let last=performance.now(),hudT=0;
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
+ if(S.started)sim(dt);
+ draw();hudT+=dt;if(hudT>.25){hudT=0;renderHUD();if($('shop').classList.contains('show'))renderShop()}
+ requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>

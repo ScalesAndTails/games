@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Rift Arena 3D</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--fg:#eaf2ff;--ac:#ffb43a;--bl:#3a8cff;--rd:#ff4d4d;--pn:rgba(10,16,32,.8)}
+@media (prefers-color-scheme: dark){:root{--bg:#0b1020;--fg:#eaf2ff}}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif;user-select:none;touch-action:none}
+canvas{display:block;touch-action:none}
+@media (max-width:620px){#kf{top:118px;font-size:12px}#top{padding:6px 10px;max-width:92vw}#bl{min-width:0;padding:8px 10px;left:12px;bottom:12px}#br{padding:8px 10px;right:12px;bottom:12px}#am{font-size:24px}}
+.a{position:absolute}
+#xh{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #000}
+#hm{left:50%;top:50%;margin:-14px;font-size:28px;color:#fff;opacity:0;text-shadow:0 0 4px #000}
+#sc{inset:0;display:none;background:radial-gradient(circle at 50% 50%,transparent 24%,#000 25%)}
+#fl{inset:0;opacity:0;transition:opacity .5s;pointer-events:none}
+#top{top:10px;left:50%;transform:translateX(-50%);text-align:center;background:var(--pn);padding:8px 16px;border-radius:10px;font-weight:700}
+#pb{width:200px;height:8px;background:#333;margin:6px auto 0;border-radius:4px;overflow:hidden}
+#pf{height:100%;width:50%;background:var(--ac)}
+#bl{left:16px;bottom:16px;background:var(--pn);padding:10px 14px;border-radius:10px;min-width:200px}
+#hb{height:10px;background:#333;border-radius:5px;overflow:hidden;margin-top:6px}
+#hf{height:100%;background:#5cff8a;width:100%}
+#br{right:16px;bottom:16px;background:var(--pn);padding:10px 14px;border-radius:10px;text-align:right}
+#am{font-size:32px;font-weight:800}
+.ab{display:inline-block;margin:4px 0 0 6px;padding:4px 8px;border-radius:6px;background:#222;font-size:12px}
+#kf{top:10px;right:12px;text-align:right;font-size:13px;text-shadow:0 0 3px #000}
+#ov{inset:0;background:rgba(5,8,18,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:16px;overflow:auto}
+h1{margin:0;font-size:44px;letter-spacing:4px;color:var(--ac)}
+.cards{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.c{width:170px;background:var(--pn);border:2px solid #345;border-radius:12px;padding:12px;cursor:pointer;color:inherit;font:inherit}
+.c:hover{border-color:var(--ac)}
+.c b{font-size:18px}.c small{display:block;margin-top:6px;opacity:.8}
+#help{max-width:560px;opacity:.8;font-size:13px;line-height:1.5}
+#dt{left:50%;top:35%;transform:translate(-50%);font-size:26px;font-weight:800;text-shadow:0 0 6px #000;text-align:center}
+#tc{display:none}
+.tcbtn{position:absolute;border-radius:50%;background:rgba(20,28,48,.5);border:2px solid #567;color:#fff;font-weight:800;text-align:center;touch-action:none;z-index:5}
+#joy{left:18px;bottom:118px;width:112px;height:112px}
+#knob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;background:rgba(255,255,255,.35);border-radius:50%}
+#bfire{right:18px;bottom:118px;width:86px;height:86px;line-height:86px;font-size:15px}
+#bjump{right:116px;bottom:104px;width:62px;height:62px;line-height:62px;font-size:12px}
+</style></head><body>
+<div id="sc" class="a"></div><div id="fl" class="a"></div>
+<div id="xh" class="a"></div><div id="hm" class="a">✕</div>
+<div id="top" class="a"><span id="s0" style="color:var(--bl)">BLUE 0</span> · <span id="s1" style="color:var(--rd)">RED 0</span> <small>(first to 100)</small><div id="pb"><div id="pf"></div></div><small id="pt">Contest the central point</small></div>
+<div id="kf" class="a"></div><div id="dt" class="a"></div>
+<div id="bl" class="a"><b id="hn">-</b> <span id="hp"></span><div id="hb"><div id="hf"></div></div></div>
+<div id="br" class="a"><div id="am">0</div><span class="ab" id="a1">SHIFT</span><span class="ab" id="a2">Q ULT</span></div>
+<div id="ov" class="a"><h1>RIFT ARENA</h1><div>3v3 team hero shooter · hold the point, win the fight</div>
+<div class="cards" id="cards"></div>
+<div id="help">WASD move · Space jump · Mouse aim · LMB fire · RMB scope (Longshot) · R reload · Shift ability · Q ultimate (charges over time and with damage) · 1/2/3 switch hero while dead · Esc pause</div></div>
+<div id="tc"><div id="joy" class="tcbtn"><div id="knob"></div></div><div id="bfire" class="tcbtn">FIRE</div><div id="bjump" class="tcbtn">JUMP</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=i=>document.getElementById(i),R=Math.random,V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const H={
+ striker:{n:'Striker',role:'Assault',hp:200,sp:9,dmg:11,rate:.1,mag:30,rel:1.5,spr:.025,pel:1,ab:'Sprint',abcd:8,ult:'Lock-On: auto-aim 6s',col:0x3aa0ff},
+ warden:{n:'Warden',role:'Tank',hp:350,sp:7.5,dmg:7,rate:.85,mag:6,rel:2,spr:.09,pel:9,ab:'Bulwark',abcd:9,ult:'Quake: area slam',col:0xff7a3a},
+ longshot:{n:'Longshot',role:'Sniper',hp:150,sp:9,dmg:70,rate:1.1,mag:5,rel:2,spr:0,pel:1,ab:'Leap',abcd:6,ult:'Purge: hit all foes',col:0x9aff5a,scope:1}};
+const HK=Object.keys(H);
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x7fb2e8);sc.fog=new THREE.Fog(0x7fb2e8,40,120);
+const cam=new THREE.PerspectiveCamera(80,innerWidth/innerHeight,.1,200);cam.rotation.order='YXZ';sc.add(cam);
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(innerWidth,innerHeight);document.body.prepend(ren.domElement);
+sc.add(new THREE.HemisphereLight(0xffffff,0x445566,.95));
+const sun=new THREE.DirectionalLight(0xffffff,.7);sun.position.set(20,40,10);sc.add(sun);
+const fl=new THREE.Mesh(new THREE.PlaneGeometry(90,90),new THREE.MeshLambertMaterial({color:0x4a5566}));fl.rotation.x=-Math.PI/2;sc.add(fl);
+sc.add(new THREE.GridHelper(90,45,0x222a38,0x667388));
+const OB=[],WM=[];
+function box(x,z,w,d,h,c){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,h/2,z);sc.add(m);WM.push(m);OB.push({x,z,w:w/2,d:d/2,h})}
+box(0,-45,92,2,6,0x2b3446);box(0,45,92,2,6,0x2b3446);box(-45,0,2,92,6,0x2b3446);box(45,0,2,92,6,0x2b3446);
+[[12,8,4,4,2,0x8a6a3a],[-14,14,5,3,2.5,0x6a7a8a],[18,-3,3,6,3,0x8a6a3a],[-8,26,6,2,1.5,0x6a7a8a],[0,18,3,3,1.5,0x8a6a3a],[24,22,4,4,4,0x7a5a4a],[-26,6,3,8,3,0x6a7a8a],[10,32,8,2,2,0x8a6a3a],[11,0,2,2,5,0x556070]].forEach(([x,z,w,d,h,c])=>{box(x,z,w,d,h,c);box(-x,-z,w,d,h,c)});
+const ring=new THREE.Mesh(new THREE.RingGeometry(6.5,7,48),new THREE.MeshBasicMaterial({color:0xffb43a,side:2}));ring.rotation.x=-Math.PI/2;ring.position.y=.05;sc.add(ring);
+const disc=new THREE.Mesh(new THREE.CircleGeometry(6.5,48),new THREE.MeshBasicMaterial({color:0xffb43a,transparent:true,opacity:.18}));disc.rotation.x=-Math.PI/2;disc.position.y=.04;sc.add(disc);
+const gun=new THREE.Mesh(new THREE.BoxGeometry(.14,.16,.7),new THREE.MeshLambertMaterial({color:0x888888}));gun.position.set(.3,-.25,-.6);cam.add(gun);
+const G={run:0,go:0,score:[0,0],prog:0,hm:0};let P,ads=0,lockOK=0;const JV={x:0,y:0};const U=[],TR=[],K={},M={l:0},rc=new THREE.Raycaster();
+function mk(team,hk,isP){
+ const h=H[hk],u={team,hk,h,isP,hp:1,max:1,pos:V(0,0,0),vel:V(0,0,0),kb:V(0,0,0),yaw:0,pitch:0,al:1,rs:0,cd:0,gr:1,k:0,gt:0,goal:V(0,0,0),sh:0,abon:0,ulton:0,abcd:0,ult:0,ammo:0,rl:0,id:U.length*2};
+ if(!isP){const g=new THREE.Group(),tc=team?0xe0403a:0x2d7bff;
+  const b=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,1.2,10),new THREE.MeshLambertMaterial({color:tc}));b.position.y=.8;
+  const hd=new THREE.Mesh(new THREE.SphereGeometry(.26,12,10),new THREE.MeshLambertMaterial({color:0xf1d3b3}));hd.position.y=1.7;
+  const ac=new THREE.Mesh(new THREE.BoxGeometry(.9,.25,.5),new THREE.MeshLambertMaterial({color:h.col}));ac.position.y=1.25;
+  const gn=new THREE.Mesh(new THREE.BoxGeometry(.12,.14,.7),new THREE.MeshLambertMaterial({color:0x222222}));gn.position.set(.35,1.0,-.45);
+  b.userData={u};hd.userData={u,head:1};g.add(b,hd,ac,gn);sc.add(g);u.mesh=g;u.hb=[b,hd]}
+ U.push(u);spawn(u);return u}
+function spawn(u){u.h=H[u.hk];u.max=u.h.hp*(u.isP?1:.8);u.hp=u.max;u.al=1;u.pos.set(R()*16-8,0,u.team?-36:36);u.vel.set(0,0,0);u.kb.set(0,0,0);u.yaw=u.team?Math.PI:0;u.pitch=0;u.ammo=u.h.mag;u.rl=0;u.sh=0;u.abon=0;u.ulton=0;if(u.mesh)u.mesh.visible=true;if(u.isP){gun.material.color.setHex(u.h.col);$('dt').textContent=''}}
+function floorAt(x,z,y){let g=0;for(const o of OB)if(Math.abs(x-o.x)<o.w+.3&&Math.abs(z-o.z)<o.d+.3&&y>=o.h-.4)g=Math.max(g,o.h);return g}
+function step(u,dt){
+ u.vel.y-=25*dt;u.kb.multiplyScalar(Math.max(0,1-3*dt));
+ let nx=u.pos.x+u.vel.x*dt,nz=u.pos.z+u.vel.z*dt;
+ for(const o of OB){if(u.pos.y>=o.h-.4)continue;
+  const cx=Math.max(o.x-o.w,Math.min(nx,o.x+o.w)),cz=Math.max(o.z-o.d,Math.min(nz,o.z+o.d)),dx=nx-cx,dz=nz-cz,d=Math.hypot(dx,dz);
+  if(d<.5){if(d>1e-4){nx=cx+dx/d*.5;nz=cz+dz/d*.5}else nx+=.5}}
+ u.pos.x=nx;u.pos.z=nz;u.pos.y+=u.vel.y*dt;
+ const g=floorAt(nx,nz,u.pos.y);if(u.pos.y<=g){u.pos.y=g;u.vel.y=0;u.gr=1}else u.gr=0}
+function feed(t,c){const d=document.createElement('div');d.textContent=t;d.style.color=c;$('kf').prepend(d);setTimeout(()=>d.remove(),4500)}
+const nm=u=>u.isP?'You':(u.team?'Red ':'Blue ')+u.h.n;
+function hurt(t,a,src,head){
+ if(!t.al||G.go)return;if(t.sh>0)a*=.35;t.hp-=a;
+ if(src&&src.isP){src.ult=Math.min(100,src.ult+a*.06);G.hm=.15}
+ if(t.isP)flash('rgba(255,0,0,.35)');
+ if(t.hp<=0){t.al=0;t.rs=t.isP?4:6;if(t.mesh)t.mesh.visible=false;if(src){src.k++;G.score[src.team]+=3}
+  feed(nm(src||t)+' ⚔ '+nm(t),t.team?'#7cb2ff':'#ff8a8a');if(t.isP){ads=0;$('dt').innerHTML='ELIMINATED<br><small>Press 1/2/3 to change hero</small>'}}}
+function flash(c){const f=$('fl');f.style.transition='none';f.style.background=c;f.style.opacity=1;requestAnimationFrame(()=>{f.style.transition='opacity .5s';f.style.opacity=0})}
+function tracer(a,b,c){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),new THREE.LineBasicMaterial({color:c}));sc.add(l);TR.push({l,t:.06})}
+function shoot(u,o,dir,dm,spr,pel,col){
+ const tg=WM.slice();for(const t of U)if(t.team!=u.team&&t.al)tg.push(...t.hb||[]);
+ if(u.team!=0)tg.push(...P.al?[]:[]);
+ for(let i=0;i<pel;i++){const d=dir.clone();d.x+=(R()-.5)*spr*2;d.y+=(R()-.5)*spr*2;d.z+=(R()-.5)*spr*2;d.normalize();
+  rc.set(o,d);rc.far=120;const hit=rc.intersectObjects(tg,false)[0];
+  const end=hit?hit.point:o.clone().addScaledVector(d,120);
+  if(hit&&hit.object.userData.u)hurt(hit.object.userData.u,dm*(hit.object.userData.head?2:1),u);
+  tracer(u.isP?cam.localToWorld(V(.3,-.25,-.8)):o.clone(),end,col)}}
+function pfire(){
+ const h=P.h;if(P.cd>0||P.rl>0||!P.al)return;if(P.ammo<=0){P.rl=h.rel;return}
+ P.cd=h.rate;P.ammo--;const dir=V(0,0,0);cam.getWorldDirection(dir);const o=cam.position.clone();let d=dir.clone(),spr=h.spr;
+ if(h.scope)spr=ads?0:.08;
+ if(P.ulton>0&&P.hk=='striker'){let best=null,bd=1e9;for(const t of U)if(t.team==1&&t.al){const v=t.pos.clone().add(V(0,1.2,0)).sub(o),L=v.length();if(L<70&&v.clone().normalize().dot(dir)>.85&&L<bd){bd=L;best=v}}if(best){d=best.normalize();spr=0}}
+ shoot(P,o,d,h.dmg,spr,h.pel,h.col)}
+function pupd(dt){
+ if(!P.al){P.rs-=dt;cam.position.set(P.pos.x,.4,P.pos.z);if(P.rs<=0)spawn(P);return}
+ for(const k of['cd','abcd','sh','abon','ulton'])P[k]-=dt;
+ P.ult=Math.min(100,P.ult+dt*1.2);
+ if(P.rl>0){P.rl-=dt;if(P.rl<=0)P.ammo=P.h.mag}
+ const f=(K.KeyW?1:0)-(K.KeyS?1:0)+JV.y,s=(K.KeyD?1:0)-(K.KeyA?1:0)+JV.x,sp=P.h.sp*(P.abon>0?1.7:1)*(ads?.5:1);
+ let vx=-Math.sin(P.yaw)*f+Math.cos(P.yaw)*s,vz=-Math.cos(P.yaw)*f-Math.sin(P.yaw)*s;const l=Math.hypot(vx,vz);if(l>1){vx/=l;vz/=l}
+ P.vel.x=vx*sp+P.kb.x;P.vel.z=vz*sp+P.kb.z;if(K.Space&&P.gr)P.vel.y=9;
+ if(M.l)pfire();step(P,dt);
+ P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch));
+ cam.position.set(P.pos.x,P.pos.y+1.65,P.pos.z);cam.rotation.set(P.pitch,P.yaw,0);
+ const tf=ads?28:80;if(Math.abs(cam.fov-tf)>.1){cam.fov+=(tf-cam.fov)*Math.min(1,dt*14);cam.updateProjectionMatrix()}
+ gun.visible=!ads;$('sc').style.display=ads?'block':'none'}
+function ability(){
+ if(!P.al||P.abcd>0)return;const h=P.h;P.abcd=h.abcd;
+ if(P.hk=='striker')P.abon=3;
+ else if(P.hk=='warden'){P.sh=4;flash('rgba(255,160,60,.25)')}
+ else{const d=V(-Math.sin(P.yaw),0,-Math.cos(P.yaw));P.kb.addScaledVector(d,16);P.vel.y=10;P.gr=0}}
+function ultimate(){
+ if(!P.al||P.ult<100)return;P.ult=0;
+ if(P.hk=='striker'){P.ulton=6;flash('rgba(80,160,255,.3)')}
+ else if(P.hk=='warden'){flash('rgba(255,140,40,.5)');for(const t of U)if(t.team==1&&t.al){const dx=t.pos.x-P.pos.x,dz=t.pos.z-P.pos.z,L=Math.hypot(dx,dz);if(L<14){t.kb.set(dx/(L||1)*18,0,dz/(L||1)*18);t.vel.y=8;hurt(t,150,P)}}}
+ else{flash('rgba(150,255,90,.4)');for(const t of U)if(t.team==1&&t.al)hurt(t,100,P)}}
+function ai(u,dt){
+ if(!u.al){u.rs-=dt;if(u.rs<=0){u.hk=HK[Math.floor(R()*3)];spawn(u)}return}
+ u.gt-=dt;u.cd-=dt;let tg=null,bd=48;
+ for(const t of U)if(t.team!=u.team&&t.al){const d=t.pos.distanceTo(u.pos);if(d<bd){bd=d;tg=t}}
+ if(u.gt<=0){u.gt=2+R()*3;u.goal.set((R()-.5)*16,0,(R()-.5)*16)}
+ const near=tg&&bd<28,to=near?tg.pos:u.goal;
+ let dx=to.x-u.pos.x,dz=to.z-u.pos.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
+ let go=l>(near?12:2)?1:0;if(near&&l<8)go=-.6;
+ const st=near?Math.sin(performance.now()/700+u.id)*.7:0,sp=u.h.sp*.75;
+ u.vel.x=(dx*go-dz*st)*sp+u.kb.x;u.vel.z=(dz*go+dx*st)*sp+u.kb.z;
+ if(tg)u.yaw=Math.atan2(-(tg.pos.x-u.pos.x),-(tg.pos.z-u.pos.z));else if(go)u.yaw=Math.atan2(-dx,-dz);
+ if(u.gr&&R()<.004)u.vel.y=8;
+ step(u,dt);
+ if(tg&&u.cd<=0){u.cd=.28+R()*.2;const o=u.pos.clone();o.y+=1.5;const d=tg.pos.clone();d.y+=1.1;d.sub(o).normalize();shoot(u,o,d,7,.03+bd*.0012,1,u.team?0xff5050:0x50b4ff)}}
+function cap(dt){
+ let a=0,b=0;for(const u of U)if(u.al&&Math.hypot(u.pos.x,u.pos.z)<7)u.team?b++:a++;
+ if(a>b)G.prog=Math.min(100,G.prog+10*dt);else if(b>a)G.prog=Math.max(-100,G.prog-10*dt);
+ const own=G.prog>=100?0:G.prog<=-100?1:-1;if(own>=0)G.score[own]+=dt*1.5;
+ const c=own==0?0x3a8cff:own==1?0xff4d4d:G.prog>0?0x7fb2ff:G.prog<0?0xff9a9a:0xffb43a;ring.material.color.setHex(c);disc.material.color.setHex(c);
+ $('pf').style.width=(50+G.prog/2)+'%';$('pf').style.background=G.prog>=0?'#3a8cff':'#ff4d4d';
+ $('pt').textContent=own>=0?(own?'Red holds the point':'Blue holds the point'):a+b?(a>b?'Blue capturing…':b>a?'Red capturing…':'Contested'):'Contest the central point';
+ if(G.score[0]>=100||G.score[1]>=100)end()}
+function end(){
+ G.go=1;G.run=0;if(document.exitPointerLock)document.exitPointerLock();const w=G.score[0]>=100;
+ ofsRecordMatch(w,P?P.k:0);
+ $('ov').style.display='flex';$('ov').innerHTML='<h1>'+(w?'VICTORY':'DEFEAT')+'</h1><div>Blue '+Math.floor(G.score[0])+' – Red '+Math.floor(G.score[1])+' · Your eliminations: '+P.k+'</div><button class="c" onclick="location.reload()"><b>Play again</b></button>'}
+function hud(){
+ const h=P.h;$('s0').textContent='BLUE '+Math.floor(G.score[0]);$('s1').textContent='RED '+Math.floor(G.score[1]);
+ $('hn').textContent=h.n;$('hp').textContent=Math.max(0,Math.ceil(P.hp))+' / '+Math.ceil(P.max);$('hf').style.width=Math.max(0,P.hp/P.max*100)+'%';
+ $('am').textContent=P.rl>0?'…':P.ammo+' / '+h.mag;
+ $('a1').textContent=h.ab+(P.abcd>0?' '+Math.ceil(P.abcd)+'s':' [SHIFT]');$('a1').style.background=P.abcd>0?'#222':'#245a2a';
+ $('a2').textContent=P.ult>=100?'ULT READY [Q]':'ULT '+Math.floor(P.ult)+'%';$('a2').style.background=P.ult>=100?'#8a5a10':'#222';
+ $('hm').style.opacity=G.hm>0?1:0}
+function tryLock(){try{const p=ren.domElement.requestPointerLock&&ren.domElement.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+function start(hk){
+ P=mk(0,hk,1);P.name='You';mk(0,HK[Math.floor(R()*3)]);mk(0,HK[Math.floor(R()*3)]);
+ for(let i=0;i<3;i++)mk(1,HK[Math.floor(R()*3)]);
+ G.started=1;G.run=1;$('ov').style.display='none';
+ if('ontouchstart'in window||navigator.maxTouchPoints>0)$('tc').style.display='block';
+ tryLock()}
+HK.forEach((k,i)=>{const h=H[k],b=document.createElement('button');b.className='c';b.innerHTML='<b style="color:#'+h.col.toString(16).padStart(6,'0')+'">'+h.n+'</b><small>'+h.role+' · '+h.hp+' HP</small><small>Shift: '+h.ab+'</small><small>Ult: '+h.ult+'</small>';b.onclick=()=>start(k);$('cards').appendChild(b)});
+addEventListener('keydown',e=>{K[e.code]=1;if(e.code=='Space')e.preventDefault();if(!G.run)return;
+ if(e.code=='KeyR'&&P.al&&P.rl<=0&&P.ammo<P.h.mag)P.rl=P.h.rel;
+ if(e.code=='ShiftLeft')ability();if(e.code=='KeyQ')ultimate();
+ const n=['Digit1','Digit2','Digit3'].indexOf(e.code);if(n>=0&&!P.al){P.hk=HK[n];P.h=H[P.hk]}});
+addEventListener('keyup',e=>K[e.code]=0);
+addEventListener('mousedown',e=>{if(!G.run)return;if(e.button==0)M.l=1;if(e.button==2&&P.al&&P.h.scope)ads=1});
+addEventListener('mouseup',e=>{if(e.button==0)M.l=0;if(e.button==2)ads=0});
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('mousemove',e=>{if(!G.run||!P||!P.al)return;const s=.0022*(ads?.35:1);P.yaw-=e.movementX*s;P.pitch-=e.movementY*s});
+document.addEventListener('pointerlockchange',()=>{
+ const l=document.pointerLockElement===ren.domElement;
+ if(l){lockOK=1;G.run=!G.go;$('ov').style.display='none'}
+ else if(lockOK&&G.started&&!G.go){G.run=0;M.l=0;ads=0;$('ov').style.display='flex';$('ov').innerHTML='<h1>PAUSED</h1><button class="c" id="rs"><b>Resume</b></button>';$('rs').onclick=()=>{G.run=!G.go;$('ov').style.display='none';tryLock()}}});
+const joy=$('joy'),knob=$('knob');let jid=null,lid=null,lx=0,ly=0;
+function jset(t){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=(t.clientX-cx)/(r.width/2),dy=(t.clientY-cy)/(r.height/2);const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}JV.x=dx;JV.y=-dy;knob.style.transform='translate('+(dx*30)+'px,'+(dy*30)+'px)'}
+joy.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];jid=t.identifier;jset(t)},{passive:false});
+ren.domElement.addEventListener('touchstart',e=>{e.preventDefault();for(const t of e.changedTouches)if(lid===null){lid=t.identifier;lx=t.clientX;ly=t.clientY}},{passive:false});
+addEventListener('touchmove',e=>{for(const t of e.changedTouches){if(t.identifier===jid){e.preventDefault();jset(t)}else if(t.identifier===lid&&P&&P.al){e.preventDefault();P.yaw-=(t.clientX-lx)*.0075;P.pitch-=(t.clientY-ly)*.0075;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch));lx=t.clientX;ly=t.clientY}}},{passive:false});
+addEventListener('touchend',e=>{for(const t of e.changedTouches){if(t.identifier===jid){jid=null;JV.x=0;JV.y=0;knob.style.transform=''}if(t.identifier===lid)lid=null}});
+addEventListener('touchcancel',e=>{for(const t of e.changedTouches){if(t.identifier===jid){jid=null;JV.x=0;JV.y=0;knob.style.transform=''}if(t.identifier===lid)lid=null}});
+const bf=$('bfire'),bj=$('bjump');
+bf.addEventListener('touchstart',e=>{e.preventDefault();M.l=1},{passive:false});bf.addEventListener('touchend',e=>{e.preventDefault();M.l=0},{passive:false});
+bj.addEventListener('touchstart',e=>{e.preventDefault();K.Space=1},{passive:false});bj.addEventListener('touchend',e=>{e.preventDefault();K.Space=0},{passive:false});
+$('a1').addEventListener('click',()=>ability());$('a2').addEventListener('click',()=>ultimate());
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+
+/* === OF SAVE RETROFIT (ofsave_riftarena3d): career wins / matches / best eliminations === */
+let ofsCareer={wins:0,matches:0,bestKills:0,lastResult:''};
+try{const d=JSON.parse(localStorage.getItem('ofsave_riftarena3d')||'null');if(d){if(typeof d.wins==='number')ofsCareer.wins=d.wins;if(typeof d.matches==='number')ofsCareer.matches=d.matches;if(typeof d.bestKills==='number')ofsCareer.bestKills=d.bestKills;if(typeof d.lastResult==='string')ofsCareer.lastResult=d.lastResult}}catch(e){}
+function ofsSave(){try{localStorage.setItem('ofsave_riftarena3d',JSON.stringify(ofsCareer))}catch(e){}}
+function ofsRecordMatch(won,kills){ofsCareer.matches++;if(won)ofsCareer.wins++;if(kills>ofsCareer.bestKills)ofsCareer.bestKills=kills;ofsCareer.lastResult=won?'Victory':'Defeat';ofsSave()}
+if(ofsCareer.matches>0){const cd=document.createElement('div');cd.id='ofs-career';cd.textContent='Career: '+ofsCareer.wins+' wins · '+ofsCareer.matches+' matches · Best eliminations: '+ofsCareer.bestKills+(ofsCareer.lastResult?' · Last: '+ofsCareer.lastResult:'');$('ov').appendChild(cd)}
+const ofsRiftBtn=document.createElement('button');
+ofsRiftBtn.textContent='\u21BA Reset';
+ofsRiftBtn.title='Erase saved Rift Arena career stats';
+ofsRiftBtn.style.cssText='position:fixed;left:10px;bottom:10px;z-index:9999;opacity:.4;font-size:12px;padding:6px 10px;border-radius:8px;background:rgba(10,16,32,.85);color:#eaf2ff;border:1px solid #567;cursor:pointer';
+ofsRiftBtn.onmouseenter=()=>{ofsRiftBtn.style.opacity='1'};
+ofsRiftBtn.onmouseleave=()=>{ofsRiftBtn.style.opacity='.4'};
+ofsRiftBtn.onclick=()=>{if(confirm('Erase your saved Rift Arena career stats?')){try{localStorage.removeItem('ofsave_riftarena3d')}catch(e){}location.reload()}};
+document.body.appendChild(ofsRiftBtn);
+window.OFS={career:ofsCareer,record:ofsRecordMatch,save:ofsSave};
+let last=performance.now();
+(function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;
+ if(G.run){pupd(dt);for(const u of U)if(!u.isP)ai(u,dt);cap(dt);G.hm-=dt;
+  for(const u of U)if(u.mesh){u.mesh.position.copy(u.pos);u.mesh.rotation.y=u.yaw}
+  for(let i=TR.length-1;i>=0;i--){TR[i].t-=dt;if(TR[i].t<=0){sc.remove(TR[i].l);TR[i].l.geometry.dispose();TR.splice(i,1)}}
+  hud()}
+ ren.render(sc,cam)})(last);
+</script></body></html>

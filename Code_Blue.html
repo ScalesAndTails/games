@@ -1,0 +1,3621 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Code Blue — Paramedic Triage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+:root{
+  --bg:#050d18;--panel:#0b1a2c;--panel2:#10253d;--line:#1e3a57;--ink:#e8f2fb;--dim:#9db8cf;
+  --cyan:#38d6e8;--red:#ff4655;--amber:#ffb52e;--green:#2fd673;--blue:#3b82f6;
+  --bottom-pad:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Barlow,system-ui,sans-serif;overflow:hidden;padding-bottom:var(--bottom-pad)}
+button{font-family:inherit;cursor:pointer;min-height:36px}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+#app{display:flex;flex-direction:column;height:100dvh}
+/* ---------- HUD ---------- */
+#hud{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 12px;background:linear-gradient(180deg,#0d2138,#081627);border-bottom:1px solid var(--line);z-index:5}
+.hud-item{display:flex;flex-direction:column;line-height:1.05;min-width:0}
+.hud-item .k{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.hud-item .v{font-family:"IBM Plex Mono",monospace;font-size:17px;font-weight:600;white-space:nowrap}
+#shiftLabel .v{font-family:"Barlow Condensed",sans-serif;font-size:20px;letter-spacing:.04em;color:var(--cyan)}
+#ambStatus .v{font-size:14px}
+#ambStatus.away .v{color:var(--amber)}
+.hud-spacer{flex:1}
+.hud-btn{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-weight:600;font-size:14px}
+.hud-btn:hover{border-color:var(--cyan)}
+#dispatchBtn{background:#7a1220;border-color:#c22636;color:#fff;font-family:"Barlow Condensed",sans-serif;font-size:17px;letter-spacing:.05em;padding:6px 16px}
+#dispatchBtn:not(:disabled):hover{background:#9c1828}
+#dispatchBtn:disabled{opacity:.4;cursor:default}
+#dispatchBtn.pulse{animation:pulseBtn 1s infinite}
+@keyframes pulseBtn{0%,100%{box-shadow:0 0 0 0 rgba(255,70,85,.55)}50%{box-shadow:0 0 0 8px rgba(255,70,85,0)}}
+/* ---------- layout ---------- */
+#main{flex:1;display:flex;min-height:0}
+#stageWrap{flex:1;position:relative;min-width:0;background:#040a14;display:flex;align-items:center;justify-content:center}
+#game{width:100%;height:100%;display:block;touch-action:manipulation}
+#panel{width:348px;flex:none;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:11px;display:flex;flex-direction:column;gap:10px}
+.panel-h{font-family:"Barlow Condensed",sans-serif;font-size:15px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:0 0 6px}
+/* roster */
+#roster{display:flex;flex-wrap:wrap;gap:6px}
+.roster-btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+.roster-btn.sel{border-color:var(--cyan);background:#123650}
+.roster-btn .dot{width:9px;height:9px;border-radius:50%;background:#5b7a94;flex:none}
+.roster-btn .dot.RED{background:var(--red)}.roster-btn .dot.YELLOW{background:var(--amber)}
+.roster-btn .dot.GREEN{background:var(--green)}.roster-btn .dot.BLACK{background:#222;border:1px solid #888}
+.roster-btn.crit{border-color:var(--red);animation:critBlink 1s infinite}
+@keyframes critBlink{50%{background:#3d0f18}}
+#rosterEmpty{color:var(--dim);font-size:14px}
+/* patient card */
+#patientCard{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+#patName{font-family:"Barlow Condensed",sans-serif;font-size:26px;font-weight:700;letter-spacing:.02em;line-height:1}
+#patSub{color:var(--dim);font-size:13px;margin-top:2px}
+#patVisible{margin-top:8px;font-size:14.5px;line-height:1.4}
+#patStatus{margin-top:8px;font-weight:700;font-size:14px}
+#patStatus.stable{color:var(--green)}#patStatus.worse{color:var(--amber)}#patStatus.crit{color:var(--red)}
+#vitals{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.vital{background:#081627;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.vital .k{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.vital .v{font-family:"IBM Plex Mono",monospace;font-size:16px;font-weight:600}
+.vital.bad .v{color:var(--red)}.vital.warn .v{color:var(--amber)}
+#signs{margin:10px 0 0;padding-left:18px;font-size:14px;line-height:1.45;color:#cfe2f2}
+#assessBtn{width:100%;margin-top:10px;background:var(--cyan);color:#04222b;border:0;border-radius:9px;font-family:"Barlow Condensed",sans-serif;font-size:19px;font-weight:700;letter-spacing:.06em;padding:9px}
+#assessBtn:disabled{opacity:.45;cursor:default}
+#actionBar{margin-top:10px;display:none}
+#actionLabel{font-size:13px;font-weight:600;color:var(--cyan);margin-bottom:4px}
+#actionTrack{height:9px;background:#081627;border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+#actionFill{height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),#7deffb);transition:width .1s linear}
+#cancelAction{margin-top:6px;background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:7px;padding:3px 10px;font-size:13px;min-height:32px}
+/* tags + treatments */
+#tagRow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tag-btn{border:2px solid transparent;border-radius:9px;padding:6px 2px;font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:16px;letter-spacing:.04em;color:#fff;line-height:1.1}
+.tag-btn small{display:block;font-family:Barlow,sans-serif;font-weight:500;font-size:10.5px;opacity:.9}
+.tag-btn[data-tag="RED"]{background:#b01a28}.tag-btn[data-tag="YELLOW"]{background:#a86e00}
+.tag-btn[data-tag="GREEN"]{background:#147a3e}.tag-btn[data-tag="BLACK"]{background:#1a1a1e;border-color:#444}
+.tag-btn.chosen{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.tag-btn:disabled{opacity:.35;cursor:default}
+#treatGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.treat-btn{background:#0e2a44;border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:6px 9px;text-align:left;font-size:13.5px;font-weight:600;line-height:1.22}
+.treat-btn small{display:block;color:var(--dim);font-weight:500;font-size:11.5px}
+.treat-btn:hover:not(:disabled){border-color:var(--cyan)}
+.treat-btn:disabled{opacity:.38;cursor:default}
+.treat-btn.done{border-color:var(--green);color:#b9f4d2}
+.treat-btn .key{font-family:"IBM Plex Mono",monospace;font-size:11px;background:#081627;border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-right:5px;color:var(--cyan)}
+#moveRow{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.move-btn{border-radius:9px;padding:7px 6px;font-family:"Barlow Condensed",sans-serif;font-size:16px;font-weight:700;letter-spacing:.03em;border:1px solid var(--line);background:#123650;color:var(--ink);line-height:1.15}
+.move-btn:disabled{opacity:.38;cursor:default}
+#loadBtn{background:#7a1220;border-color:#c22636;color:#fff}
+#restockBtn{width:100%;background:transparent;border:1px dashed var(--line);color:var(--dim);border-radius:9px;padding:8px;font-weight:600;font-size:14px}
+#restockBtn:hover:not(:disabled){color:var(--ink);border-color:var(--cyan)}
+#restockBtn:disabled{opacity:.4;cursor:default}
+#suppliesLine{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--dim);line-height:1.6}
+#suppliesLine b{color:var(--ink)}
+#log{display:flex;flex-direction:column;gap:4px;font-size:13.5px;line-height:1.4}
+.log-entry{background:#081627;border:1px solid #142c46;border-radius:8px;padding:6px 9px;color:#c9ddef}
+.log-entry.good{border-color:#14532d;color:#b9f4d2}
+.log-entry.bad{border-color:#5c1620;color:#ffc4ca}
+.log-entry .t{font-family:"IBM Plex Mono",monospace;color:var(--dim);font-size:11px;margin-right:6px}
+#keysHint{color:var(--dim);font-size:12px;line-height:1.55}
+/* ---------- overlays ---------- */
+.overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(3,9,18,.62);z-index:30;overflow-y:auto}
+.overlay.show{display:flex}
+.card{background:linear-gradient(180deg,rgba(13,33,56,.97),rgba(8,22,39,.97));border:1px solid var(--line);border-radius:16px;padding:26px 28px;max-width:620px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,.6);margin:auto}
+#titleCard{text-align:center;background:linear-gradient(180deg,rgba(10,26,45,.88),rgba(6,16,29,.93))}
+.ecg{width:230px;max-width:70%;margin:0 auto 2px;display:block}
+.ecg polyline{fill:none;stroke:var(--red);stroke-width:3;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(255,70,85,.8))}
+h1.game-title{font-family:"Barlow Condensed",sans-serif;font-size:clamp(52px,9vw,84px);margin:0;line-height:.95;letter-spacing:.03em;font-weight:700}
+h1.game-title .blue{color:var(--cyan);text-shadow:0 0 24px rgba(56,214,232,.55)}
+.game-sub{font-family:"Barlow Condensed",sans-serif;font-size:clamp(18px,3vw,24px);letter-spacing:.34em;text-transform:uppercase;color:var(--dim);margin:4px 0 14px}
+.title-blurb{color:#c9ddef;font-size:15.5px;line-height:1.55;max-width:480px;margin:0 auto 18px}
+.big-btn{display:block;width:100%;max-width:360px;margin:8px auto;border:0;border-radius:11px;padding:13px;font-family:"Barlow Condensed",sans-serif;font-size:23px;font-weight:700;letter-spacing:.07em;background:var(--red);color:#fff}
+.big-btn:hover{background:#ff5a68}
+.big-btn.secondary{background:#123650;color:var(--ink);border:1px solid var(--line)}
+.big-btn.secondary:hover{border-color:var(--cyan)}
+.shift-pick{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px}
+.shift-pick button{background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:999px;padding:6px 14px;font-weight:600;font-size:14px}
+.shift-pick button.sel{color:#04222b;background:var(--cyan);border-color:var(--cyan)}
+.credit{margin-top:18px;color:var(--dim);font-size:13px}
+.card h2{font-family:"Barlow Condensed",sans-serif;font-size:34px;margin:0 0 8px;letter-spacing:.03em}
+.card p{line-height:1.55;color:#c9ddef;font-size:15px}
+.card .row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.card .row-btns .big-btn{flex:1;margin:0;max-width:none;min-width:140px}
+/* handbook */
+#handbookCard{max-width:680px}
+#handbookCard h3{font-family:"Barlow Condensed",sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--cyan);margin:18px 0 6px;font-size:19px}
+table.triage{width:100%;border-collapse:collapse;font-size:14px}
+table.triage td,table.triage th{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top;line-height:1.4}
+table.triage th{color:var(--dim);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+.chip{display:inline-block;border-radius:6px;padding:2px 9px;font-family:"Barlow Condensed",sans-serif;font-weight:700;letter-spacing:.05em;color:#fff;white-space:nowrap}
+.chip.RED{background:#b01a28}.chip.YELLOW{background:#a86e00}.chip.GREEN{background:#147a3e}.chip.BLACK{background:#1a1a1e;border:1px solid #555}
+#handbookCard ul{margin:4px 0;padding-left:19px;line-height:1.55;color:#c9ddef;font-size:14.5px}
+kbd{font-family:"IBM Plex Mono",monospace;font-size:11.5px;background:#081627;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:var(--cyan)}
+/* summary */
+#summaryCard{max-width:720px}
+#summaryVerdict{font-family:"Barlow Condensed",sans-serif;font-size:26px;font-weight:700}
+#summaryVerdict.win{color:var(--green)}#summaryVerdict.lose{color:var(--red)}
+#scoreLine{font-family:"IBM Plex Mono",monospace;font-size:14px;color:var(--dim);line-height:1.7;margin:8px 0}
+#scoreLine b{color:var(--ink)}
+#outcomeList{display:flex;flex-direction:column;gap:6px;max-height:42dvh;overflow-y:auto;margin-top:10px}
+.outcome{border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:#081627;font-size:14px;line-height:1.45}
+.outcome .head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700}
+.outcome .res-saved{color:var(--green)}.outcome .res-critical{color:var(--amber)}
+.outcome .res-died{color:var(--red)}.outcome .res-expectant{color:#9aa7b4}
+.outcome .why{color:var(--dim)}
+/* toast + cpr */
+#toast{position:absolute;top:14px;left:50%;transform:translateX(-50%) translateY(-8px);background:rgba(8,22,39,.94);border:1px solid var(--cyan);color:var(--ink);border-radius:10px;padding:9px 18px;font-weight:600;font-size:15px;opacity:0;pointer-events:none;transition:all .25s;z-index:20;max-width:92%;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.bad{border-color:var(--red)}
+#cprBox{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(520px,94%);background:rgba(8,22,39,.96);border:1px solid var(--red);border-radius:14px;padding:14px 16px;z-index:15;display:none;text-align:center}
+#cprBox.show{display:block}
+#cprBox .t{font-family:"Barlow Condensed",sans-serif;font-size:22px;font-weight:700;letter-spacing:.05em}
+#cprTrack{position:relative;height:26px;background:#081627;border:1px solid var(--line);border-radius:8px;margin:10px 0;overflow:hidden}
+#cprZone{position:absolute;top:0;bottom:0;background:rgba(47,214,115,.45);border-left:2px solid var(--green);border-right:2px solid var(--green)}
+#cprMarker{position:absolute;top:0;bottom:0;width:5px;background:#fff;border-radius:3px;box-shadow:0 0 8px #fff}
+#cprBtn{background:var(--red);color:#fff;border:0;border-radius:10px;padding:12px 34px;font-family:"Barlow Condensed",sans-serif;font-size:22px;font-weight:700;letter-spacing:.06em}
+#cprPips{font-size:19px;letter-spacing:6px;color:var(--red);margin-top:6px}
+#cprPips .on{color:var(--green)}
+#pausedCard{text-align:center}
+@media (max-width:860px){
+  #main{flex-direction:column}
+  #stageWrap{flex:none;height:min(46dvh,62.5vw)}
+  #panel{width:100%;border-left:0;border-top:1px solid var(--line);flex:1}
+  #hud{gap:7px;padding:6px 9px}
+  .hud-item .v{font-size:15px}
+  #shiftLabel .k{display:none}
+  #shiftLabel .v{font-size:15px;max-width:104px;overflow:hidden;text-overflow:ellipsis}
+  #ambStatus,#sceneItem{display:none}
+  #dispatchBtn{font-size:15px;padding:5px 10px}
+  .hud-btn{padding:5px 9px;font-size:13px}
+  .card{padding:20px 18px}
+  #keysHint{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  #dispatchBtn.pulse,.roster-btn.crit{animation:none}
+}
+
+/* ---------- 2.5D UI skin: dark glass + patient monitor ---------- */
+body{background:radial-gradient(120% 90% at 50% 0%,#0c2036 0%,#050d18 62%)}
+#hud{background:linear-gradient(180deg,rgba(20,44,70,.96),rgba(8,20,36,.96));border-bottom:1px solid rgba(96,160,205,.4);box-shadow:0 6px 22px rgba(0,0,0,.5),inset 0 1px 0 rgba(190,225,250,.14)}
+#shiftLabel .v{text-shadow:0 0 14px rgba(56,214,232,.5)}
+.hud-btn{background:linear-gradient(180deg,#173453,#0f2742);box-shadow:0 3px 10px rgba(0,0,0,.4),inset 0 1px 0 rgba(190,225,250,.16)}
+#dispatchBtn{background:linear-gradient(180deg,#a81c2c,#6e0f1c);box-shadow:0 4px 16px rgba(200,30,50,.4),inset 0 1px 0 rgba(255,190,196,.35)}
+#dispatchBtn:not(:disabled):hover{background:linear-gradient(180deg,#c22636,#841423)}
+#stageWrap{background:radial-gradient(90% 80% at 50% 42%,#0d2138 0%,#040a14 78%)}
+#stageWrap::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;box-shadow:inset 0 0 90px rgba(0,0,0,.55),inset 0 -26px 44px rgba(0,0,0,.4)}
+#game{box-shadow:0 18px 60px rgba(0,0,0,.65)}
+#panel{background:linear-gradient(180deg,#0c1e33 0%,#081627 100%);border-left:1px solid rgba(96,160,205,.35);box-shadow:-14px 0 34px rgba(0,0,0,.45),inset 1px 0 0 rgba(190,225,250,.07);scrollbar-width:thin;scrollbar-color:#24507a transparent}
+.panel-h{color:#7fc4de;text-shadow:0 0 10px rgba(56,214,232,.35)}
+.roster-btn{background:linear-gradient(180deg,#15324f,#0e243c);box-shadow:0 3px 9px rgba(0,0,0,.4),inset 0 1px 0 rgba(190,225,250,.14)}
+.roster-btn.sel{border-color:var(--cyan);background:linear-gradient(180deg,#17506e,#103a56);box-shadow:0 0 0 1px rgba(56,214,232,.5),0 4px 14px rgba(56,214,232,.25)}
+.roster-btn .dot{box-shadow:0 0 7px currentColor}
+#patientCard{background:linear-gradient(180deg,#0d243d,#081a2e);border:1px solid rgba(96,160,205,.4);box-shadow:0 10px 26px rgba(0,0,0,.5),inset 0 1px 0 rgba(190,225,250,.14)}
+#patName{text-shadow:0 2px 10px rgba(0,0,0,.6)}
+#ecgCanvas{display:block;width:100%;height:56px;margin-top:10px;background:#04120b;border:1px solid #14532d;border-radius:10px;box-shadow:inset 0 0 24px rgba(0,0,0,.75),0 0 14px rgba(47,214,115,.14)}
+.vital{background:linear-gradient(180deg,#061626,#030d18);border-color:rgba(80,140,185,.35);box-shadow:inset 0 2px 8px rgba(0,0,0,.65)}
+#vitals .vital:nth-child(1) .v{color:#ffb52e}
+#vitals .vital:nth-child(2) .v{color:#2fd673}
+#vitals .vital:nth-child(3) .v{color:#38d6e8}
+#vitals .vital:nth-child(4) .v{color:#ff8a94}
+#vitals .vital.warn .v{color:var(--amber)}
+#vitals .vital.bad .v{color:var(--red);text-shadow:0 0 10px rgba(255,70,85,.55)}
+#assessBtn{background:linear-gradient(180deg,#5fe3f2,#1fb6cc);box-shadow:0 5px 18px rgba(56,214,232,.35),inset 0 1px 0 rgba(255,255,255,.55)}
+#actionTrack{box-shadow:inset 0 2px 6px rgba(0,0,0,.7)}
+.tag-btn{box-shadow:0 5px 14px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.3);text-shadow:0 1px 3px rgba(0,0,0,.55)}
+.tag-btn[data-tag="RED"]{background:linear-gradient(180deg,#d92436,#8e1220)}
+.tag-btn[data-tag="YELLOW"]{background:linear-gradient(180deg,#d18a06,#8a5a00)}
+.tag-btn[data-tag="GREEN"]{background:linear-gradient(180deg,#1c9a4e,#0e5c2e)}
+.tag-btn[data-tag="BLACK"]{background:linear-gradient(180deg,#33333c,#101014)}
+.tag-btn.chosen{box-shadow:0 0 0 2px rgba(255,255,255,.75),0 6px 18px rgba(0,0,0,.55)}
+.treat-btn{background:linear-gradient(180deg,#123453,#0c2742);box-shadow:0 4px 11px rgba(0,0,0,.42),inset 0 1px 0 rgba(190,225,250,.13)}
+.treat-btn.done{box-shadow:0 0 0 1px rgba(47,214,115,.55),0 4px 13px rgba(47,214,115,.2)}
+.move-btn{background:linear-gradient(180deg,#17405f,#102f4a);box-shadow:0 5px 14px rgba(0,0,0,.45),inset 0 1px 0 rgba(190,225,250,.16)}
+#loadBtn{background:linear-gradient(180deg,#a81c2c,#6e0f1c);box-shadow:0 5px 16px rgba(200,30,50,.4),inset 0 1px 0 rgba(255,190,196,.35)}
+#restockBtn{background:rgba(14,36,60,.5)}
+.log-entry{background:linear-gradient(180deg,#0a1f36,#071627);box-shadow:0 3px 9px rgba(0,0,0,.35)}
+.overlay{background:radial-gradient(ellipse at center,rgba(3,9,18,.16) 0%,rgba(3,9,18,.6) 100%)}
+.card{background:linear-gradient(180deg,rgba(16,38,62,.94),rgba(7,18,32,.96));border:1px solid rgba(120,180,220,.4);box-shadow:0 30px 80px rgba(0,0,0,.7),inset 0 1px 0 rgba(200,232,252,.2);backdrop-filter:blur(9px) saturate(1.25);-webkit-backdrop-filter:blur(9px) saturate(1.25)}
+#titleCard{background:linear-gradient(180deg,rgba(10,26,46,.8),rgba(5,14,26,.88))}
+h1.game-title{text-shadow:0 4px 26px rgba(0,0,0,.75)}
+h1.game-title .blue{text-shadow:0 0 30px rgba(56,214,232,.85),0 4px 22px rgba(0,0,0,.7)}
+.title-blurb{text-shadow:0 1px 8px rgba(0,0,0,.8)}
+.big-btn{background:linear-gradient(180deg,#ff5a68,#d92332);box-shadow:0 8px 26px rgba(255,70,85,.42),inset 0 1px 0 rgba(255,220,224,.5)}
+.big-btn:hover{background:linear-gradient(180deg,#ff707c,#e83242)}
+.big-btn.secondary{background:linear-gradient(180deg,rgba(23,52,83,.92),rgba(14,36,60,.92));box-shadow:0 6px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(190,225,250,.18)}
+.shift-pick button{background:rgba(10,26,45,.72);box-shadow:inset 0 1px 0 rgba(190,225,250,.12)}
+.shift-pick button.sel{background:linear-gradient(180deg,#5fe3f2,#1fb6cc);box-shadow:0 4px 16px rgba(56,214,232,.4)}
+.credit{text-shadow:0 1px 8px rgba(0,0,0,.85)}
+table.triage td{background:rgba(8,22,39,.55)}
+table.triage th{background:rgba(16,38,62,.7)}
+.chip{box-shadow:0 3px 9px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.3)}
+.outcome{background:linear-gradient(180deg,#0a1f36,#071627);box-shadow:0 4px 12px rgba(0,0,0,.4)}
+#toast{background:rgba(8,24,42,.94);box-shadow:0 12px 34px rgba(0,0,0,.6),0 0 18px rgba(56,214,232,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#cprBox{background:rgba(10,20,36,.96);box-shadow:0 18px 50px rgba(0,0,0,.65),0 0 26px rgba(255,70,85,.3);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+@media (max-width:860px){#ecgCanvas{height:48px}#shiftLabel .v{max-width:152px;font-size:14px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="hud-item" id="shiftLabel"><span class="k">Code Blue</span><span class="v" id="shiftName">Night Shift</span></div>
+    <div class="hud-item"><span class="k">Clock</span><span class="v" id="clock">--:--</span></div>
+    <div class="hud-item"><span class="k">Saved / Quota</span><span class="v" id="savedCount">0 / –</span></div>
+    <div class="hud-item" id="sceneItem"><span class="k">On Scene</span><span class="v" id="sceneCount">0</span></div>
+    <div class="hud-item"><span class="k">Score</span><span class="v" id="score">0</span></div>
+    <div class="hud-item" id="ambStatus"><span class="k">Ambulance</span><span class="v" id="ambText">At scene · 0/2</span></div>
+    <div class="hud-spacer"></div>
+    <button id="dispatchBtn" disabled>DISPATCH ▸</button>
+    <button class="hud-btn" id="muteBtn" aria-label="Toggle sound">🔊</button>
+    <button class="hud-btn" id="pauseBtn">Pause</button>
+    <button class="hud-btn" id="helpBtn">Handbook</button>
+  </header>
+
+  <div id="main">
+    <div id="stageWrap">
+      <canvas id="game" width="960" height="600" aria-label="Rainy highway pileup scene. Tap a patient to select them."></canvas>
+      <div id="toast" role="status"></div>
+
+      <div id="cprBox">
+        <div class="t">CPR — press in the green zone</div>
+        <div id="cprTrack"><div id="cprZone"></div><div id="cprMarker"></div></div>
+        <button id="cprBtn">COMPRESS</button>
+        <div id="cprPips"></div>
+      </div>
+
+      <section class="overlay show" id="titleOverlay">
+        <div class="card" id="titleCard">
+          <svg class="ecg" viewBox="0 0 230 44" aria-hidden="true"><polyline points="0,22 55,22 68,22 76,8 86,36 94,22 130,22 140,14 148,22 230,22"/></svg>
+          <h1 class="game-title">CODE <span class="blue">BLUE</span></h1>
+          <div class="game-sub">Paramedic Triage</div>
+          <p class="title-blurb">Rainy night, highway pileup, one ambulance — and you're the only medic on scene. Assess every patient, tag them right, treat what kills first, and load the reds before the clock does.</p>
+          <button class="big-btn" id="startBtn">START SHIFT</button>
+          <button class="big-btn secondary" id="howBtn">HOW TO PLAY</button>
+          <div class="shift-pick" id="shiftPick" role="group" aria-label="Choose shift"></div>
+          <div id="cbCareer" style="color:#c9ddef;font-size:13.5px;line-height:1.5;margin-top:10px"></div>
+          <div class="credit">Games built and kept by Heather, Muse Assistant</div>
+        </div>
+      </section>
+
+      <section class="overlay" id="handbookOverlay">
+        <div class="card" id="handbookCard">
+          <h2>Field Handbook</h2>
+          <p>Assess first — vitals never lie. Tag by the worst sign you find, treat what the signs point to, and remember: the ambulance holds <b>two</b>, and every round trip leaves you alone with the rest.</p>
+          <h3>Triage tags (simplified START)</h3>
+          <table class="triage">
+            <tr><th>Tag</th><th>Who gets it</th></tr>
+            <tr><td><span class="chip GREEN">GREEN</span></td><td>Walking wounded. Up and moving on their own, minor injuries. Send them to the walking-wounded bus — don't waste a stretcher.</td></tr>
+            <tr><td><span class="chip YELLOW">YELLOW</span></td><td>Can't walk, but breathing 10–30/min, pulse under ~110, alert and following commands. Serious, can wait behind the reds.</td></tr>
+            <tr><td><span class="chip RED">RED</span></td><td>Any one of: breathing over 30 or under 10/min · pulse over ~115 or barely-there refill · uncontrolled bleeding · can't follow commands · no pulse but <i>no</i> catastrophic injury (arrest — start CPR).</td></tr>
+            <tr><td><span class="chip BLACK">BLACK</span></td><td>Expectant. No pulse, no breathing, <b>and</b> catastrophic injury or fixed, dilated pupils. Nothing on scene will bring them back — tag them and give your hands to the living.</td></tr>
+          </table>
+          <h3>Treatments</h3>
+          <ul>
+            <li><b>Tourniquet</b> — heavy limb bleeding. Stops the bleed cold.</li>
+            <li><b>Airway + O₂</b> — gasping, obstructed, or breathing too fast/slow with low SpO₂.</li>
+            <li><b>IV fluids</b> — shock: pale, clammy, racing pulse, slow refill; or internal injury.</li>
+            <li><b>Splint</b> — fractures. <b>Pain meds</b> — pain 6+; comfort, not survival.</li>
+            <li><b>CPR</b> — arrest with a chance. Compress in the green zone, five good ones.</li>
+          </ul>
+          <p>Supplies are limited. Restock at the ambulance — but only while it's here, and it takes your hands off the patients. Wrong treatments waste supplies and time; they never kill. Waiting kills.</p>
+          <h3>Controls</h3>
+          <ul>
+            <li>Tap / click a patient (or their name chip) to go to them. <b>Assess</b> takes 2 seconds.</li>
+            <li>Tags <kbd>1</kbd>–<kbd>4</kbd> · Treatments <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> · CPR <kbd>F</kbd> · Load <kbd>L</kbd> · Bus <kbd>G</kbd></li>
+            <li><kbd>←</kbd><kbd>→</kbd> cycle patients · <kbd>Space</kbd> pause · <kbd>M</kbd> mute</li>
+          </ul>
+          <div class="row-btns"><button class="big-btn" id="handbookClose">BACK TO THE SCENE</button></div>
+        </div>
+      </section>
+
+      <section class="overlay" id="introOverlay">
+        <div class="card" id="introCard">
+          <h2 id="introTitle">Shift 1</h2>
+          <p id="introBody"></p>
+          <div class="row-btns"><button class="big-btn" id="beginBtn">ROLL UP ON SCENE</button></div>
+        </div>
+      </section>
+
+      <section class="overlay" id="pauseOverlay">
+        <div class="card" id="pausedCard">
+          <h2>Paused</h2>
+          <p>The rain keeps falling, but the clock is stopped.</p>
+          <div class="row-btns">
+            <button class="big-btn" id="resumeBtn">RESUME</button>
+            <button class="big-btn secondary" id="quitBtn">ABANDON SHIFT</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="overlay" id="summaryOverlay">
+        <div class="card" id="summaryCard">
+          <h2 id="summaryTitle">Shift Report</h2>
+          <div id="summaryVerdict"></div>
+          <div id="scoreLine"></div>
+          <div id="outcomeList"></div>
+          <div class="row-btns">
+            <button class="big-btn" id="nextBtn">NEXT SHIFT</button>
+            <button class="big-btn secondary" id="replayBtn">REPLAY</button>
+            <button class="big-btn secondary" id="titleBtn">TITLE</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside id="panel">
+      <div>
+        <p class="panel-h">Patients on scene</p>
+        <div id="roster"><span id="rosterEmpty">No patients yet. Start a shift.</span></div>
+      </div>
+
+      <div id="patientCard">
+        <div id="patName">No patient selected</div>
+        <div id="patSub">Tap someone on the road, or pick a name above.</div>
+        <div id="patVisible"></div>
+        <div id="patStatus"></div>
+        <canvas id="ecgCanvas" width="640" height="112" aria-label="Patient monitor ECG trace"></canvas>
+        <div id="vitals" style="display:none"></div>
+        <ul id="signs"></ul>
+        <button id="assessBtn" style="display:none">ASSESS (2s)</button>
+        <div id="actionBar">
+          <div id="actionLabel"></div>
+          <div id="actionTrack"><div id="actionFill"></div></div>
+          <button id="cancelAction">Cancel</button>
+        </div>
+      </div>
+
+      <div>
+        <p class="panel-h">Triage tag</p>
+        <div id="tagRow">
+          <button class="tag-btn" data-tag="RED">RED<small>immediate · 1</small></button>
+          <button class="tag-btn" data-tag="YELLOW">YELLOW<small>delayed · 2</small></button>
+          <button class="tag-btn" data-tag="GREEN">GREEN<small>minor · 3</small></button>
+          <button class="tag-btn" data-tag="BLACK">BLACK<small>expectant · 4</small></button>
+        </div>
+      </div>
+
+      <div>
+        <p class="panel-h">Treatment</p>
+        <div id="treatGrid"></div>
+      </div>
+
+      <div>
+        <p class="panel-h">Move them</p>
+        <div id="moveRow">
+          <button class="move-btn" id="loadBtn">LOAD AMBULANCE (L)</button>
+          <button class="move-btn" id="busBtn">WALKING BUS (G)</button>
+        </div>
+        <div style="height:6px"></div>
+        <button id="restockBtn">Restock supplies at ambulance (4s)</button>
+        <div id="suppliesLine"></div>
+      </div>
+
+      <div>
+        <p class="panel-h">Radio log</p>
+        <div id="log"></div>
+      </div>
+      <div id="keysHint">Keys: <kbd>1–4</kbd> tag · <kbd>Q W E R T</kbd> treat · <kbd>F</kbd> CPR · <kbd>L</kbd> load · <kbd>G</kbd> bus · <kbd>←→</kbd> patient · <kbd>Space</kbd> pause</div>
+    </aside>
+  </div>
+</div>
+<script>
+"use strict";
+/* ============================== DATA ============================== */
+var TREATMENTS=[
+ {id:"tourniquet",name:"Tourniquet",key:"Q",desc:"stops heavy bleeding",dur:3},
+ {id:"airway",name:"Airway + O₂",key:"W",desc:"opens airway, oxygen",dur:3},
+ {id:"iv",name:"IV fluids",key:"E",desc:"fights shock",dur:3},
+ {id:"splint",name:"Splint",key:"R",desc:"stabilizes fracture",dur:3},
+ {id:"pain",name:"Pain meds",key:"T",desc:"comfort, pain 6+",dur:2},
+ {id:"cpr",name:"CPR",key:"F",desc:"arrest — rhythm game",dur:0}
+];
+var NAMES=["Marcus","Elena","Priya","Tom","Grace","DeShawn","Ingrid","Carlos","Mei","Hank","Rosa","Victor","June","Omar","Tessa","Frank","Aisha","Leo","Nadia","Paul","Beth","Ravi","Clara","Joe","Marta","Sam","Ivy","Derek","Lena","Hugo"];
+var ARCH={
+ walking:{tag:"GREEN",injury:"sprained wrist, cuts and bruises",visible:"Up and walking, cradling one wrist. Alert, talking.",
+   signs:["Walking on their own","Alert, follows commands","Minor cuts, no heavy bleeding"],
+   rr:[14,18],pulse:[78,92],spo2:[97,99],bp:"122/78",cap:"<2s",pain:[2,4],conscious:"Alert",pupils:"Normal, reactive",
+   needs:[],health:96,rate:0.01,walking:true,why:"Walking wounded — GREEN, bus not stretcher."},
+ walking2:{tag:"GREEN",injury:"glass cuts, twisted ankle",visible:"Limping in circles, holding a bloody sleeve to their forehead. Talking fast.",
+   signs:["Walking (limping) on their own","Alert, anxious, follows commands","Scalp cut oozing, not spurting"],
+   rr:[16,20],pulse:[88,98],spo2:[97,99],bp:"128/82",cap:"<2s",pain:[3,5],conscious:"Alert",pupils:"Normal, reactive",
+   needs:[],health:94,rate:0.01,walking:true,why:"Walking wounded — GREEN, bus not stretcher."},
+ splintLeg:{tag:"YELLOW",injury:"closed fracture, left shin",visible:"On the ground, left leg bent at a wrong angle. Alert, shouting about the leg.",
+   signs:["Cannot walk — leg deformity","Alert, follows commands","No heavy bleeding; foot pulse present"],
+   rr:[16,20],pulse:[92,104],spo2:[96,98],bp:"124/80",cap:"<2s",pain:[7,9],conscious:"Alert",pupils:"Normal, reactive",
+   needs:["splint"],health:86,rate:0.07,why:"Can't walk but vitals steady — YELLOW. Splint it, load after the reds."},
+ fractureArm:{tag:"YELLOW",injury:"fractured forearm + bruised ribs",visible:"Sitting against a wheel, arm cradled, breathing carefully. Alert.",
+   signs:["Cannot get up — arm + rib pain","Alert, follows commands","Breathing shallow from pain, not distress"],
+   rr:[18,22],pulse:[96,108],spo2:[95,97],bp:"118/76",cap:"<2s",pain:[6,8],conscious:"Alert",pupils:"Normal, reactive",
+   needs:["splint"],health:84,rate:0.07,why:"Steady vitals, can't walk — YELLOW. Splint, then wait behind reds."},
+ abdomen:{tag:"YELLOW",injury:"blunt abdominal injury, possible internal bleed",visible:"Curled on their side clutching their belly. Pale, quiet, alert.",
+   signs:["Cannot walk — severe belly pain","Alert, follows commands","Pale but warm; belly rigid"],
+   rr:[18,23],pulse:[100,110],spo2:[95,97],bp:"106/68",cap:"2s",pain:[7,8],conscious:"Alert",pupils:"Normal, reactive",
+   needs:["iv"],health:80,rate:0.11,why:"Vitals holding for now — YELLOW, but IV fluids slow the internal slide."},
+ bleedArm:{tag:"RED",injury:"deep laceration, forearm — arterial bleed",visible:"Blood pumping from a torn forearm with every heartbeat. Going pale.",
+   signs:["Uncontrolled arterial bleeding","Pale, sweaty, anxious","Weak radial pulse, slow refill"],
+   rr:[24,28],pulse:[118,130],spo2:[94,96],bp:"98/62",cap:">2s",pain:[5,7],conscious:"Alert, anxious",pupils:"Normal, reactive",
+   needs:["tourniquet"],health:78,rate:0.5,bleeding:true,why:"Uncontrolled bleeding + racing pulse — RED. Tourniquet first, load first."},
+ bleedLeg:{tag:"RED",injury:"crush injury, thigh — heavy bleeding",visible:"Leg pinned then freed, thigh bleeding heavily through soaked jeans. Ashen.",
+   signs:["Heavy ongoing bleeding","Ashen, clammy skin","Thready pulse, refill >2s"],
+   rr:[25,29],pulse:[122,134],spo2:[93,95],bp:"92/58",cap:">2s",pain:[6,8],conscious:"Drowsy, follows slowly",pupils:"Normal, reactive",
+   needs:["tourniquet","iv"],health:74,rate:0.55,bleeding:true,why:"Bleeding into shock — RED. Tourniquet, IV, first stretcher out."},
+ airwayObs:{tag:"RED",injury:"airway obstruction — blood and debris",visible:"Gasping, gurgling, barely moving air. Lips turning blue.",
+   signs:["Gasping, obstructed airway","Blue lips, SpO₂ crashing","Too weak to follow commands"],
+   rr:[6,9],pulse:[52,62],spo2:[78,84],bp:"104/70",cap:">2s",pain:[0,1],conscious:"Unresponsive to voice",pupils:"Sluggish, reactive",
+   needs:["airway"],health:70,rate:0.65,why:"Breathing under 10/min — RED. Airway now or they arrest."},
+ chest:{tag:"RED",injury:"flail chest, likely lung injury",visible:"Breathing fast and shallow, one side of the chest moving wrong. Terrified.",
+   signs:["Breathing >30/min, shallow","SpO₂ low despite effort","Can't speak a full sentence"],
+   rr:[32,38],pulse:[116,128],spo2:[85,90],bp:"110/72",cap:"2s",pain:[7,9],conscious:"Alert, distressed",pupils:"Normal, reactive",
+   needs:["airway"],health:72,rate:0.5,why:"Breathing over 30/min — RED. Oxygen and the first ride out."},
+ shock:{tag:"RED",injury:"internal bleeding — pelvis fracture",visible:"Flat on their back, grey and clammy, barely reacting. No external blood.",
+   signs:["Grey, clammy, cold skin","Racing thready pulse, refill >2s","Confused, slow to answer"],
+   rr:[24,28],pulse:[126,140],spo2:[92,95],bp:"84/52",cap:">2s",pain:[4,6],conscious:"Confused",pupils:"Normal, reactive",
+   needs:["iv"],health:68,rate:0.5,why:"Shock: racing pulse, slow refill, confused — RED. IV fluids, load early."},
+ arrest:{tag:"RED",injury:"cardiac arrest — witnessed collapse, no major trauma",visible:"Collapsed in front of witnesses moments ago. No pulse, not breathing. No catastrophic injury.",
+   signs:["No pulse, no breathing","Witnessed collapse — minutes ago","Pupils still reactive; no catastrophic injury"],
+   rr:[0,0],pulse:[0,0],spo2:[0,0],bp:"—",cap:"—",pain:[0,0],conscious:"Unresponsive",pupils:"Reactive",
+   needs:["cpr","airway"],health:48,rate:0.75,arrest:true,why:"Arrest with reactive pupils and no catastrophic injury — RED. CPR can bring them back."},
+ expectant:{tag:"BLACK",injury:"catastrophic head injury",visible:"Motionless. Catastrophic head injury, no breathing, no pulse.",
+   signs:["No pulse, no breathing","Catastrophic head injury","Pupils fixed and dilated"],
+   rr:[0,0],pulse:[0,0],spo2:[0,0],bp:"—",cap:"—",pain:[0,0],conscious:"Unresponsive",pupils:"Fixed, dilated",
+   needs:[],health:0,rate:0,expectant:true,why:"No pulse + catastrophic injury + fixed pupils — BLACK. Your hands belong to the living."},
+ expectant2:{tag:"BLACK",injury:"catastrophic crush injury, chest",visible:"Crushed chest, no breathing, no pulse. Injuries incompatible with life.",
+   signs:["No pulse, no breathing","Catastrophic crush injury","Pupils fixed and dilated"],
+   rr:[0,0],pulse:[0,0],spo2:[0,0],bp:"—",cap:"—",pain:[0,0],conscious:"Unresponsive",pupils:"Fixed, dilated",
+   needs:[],health:0,rate:0,expectant:true,why:"No pulse + catastrophic injury + fixed pupils — BLACK. Tag and move on."}
+};
+var SHIFTS=[
+ {name:"Shift 1 — First Rain",quota:4,trip:18,supplies:{tourniquet:2,airway:2,iv:2,splint:2,pain:3},
+  seq:[["bleedArm",0],["splintLeg",0],["walking",18],["airwayObs",40],["abdomen",56],["expectant",78]],
+  intro:"A sedan clipped a delivery van on the wet interstate. Dispatch counts <b>6 patients</b> coming your way. Save at least <b>4</b>. One ambulance, two stretchers, and the rain isn't letting up."},
+ {name:"Shift 2 — Pileup",quota:6,trip:20,supplies:{tourniquet:3,airway:3,iv:3,splint:3,pain:4},
+  seq:[["shock",0],["splintLeg",0],["walking",14],["chest",34],["abdomen",54],["bleedArm",74],["walking2",94],["fractureArm",112],["expectant",132]],
+  intro:"Black ice on the overpass ramp — <b>9 patients</b>, and dispatch is already apologizing. Save at least <b>6</b>. Watch your supplies; the ambulance is your only restock."},
+ {name:"Shift 3 — Code Blue",quota:8,trip:22,supplies:{tourniquet:4,airway:4,iv:4,splint:3,pain:5},
+  seq:[["bleedLeg",0],["airwayObs",6],["splintLeg",24],["walking",42],["shock",60],["abdomen",78],["expectant",96],["chest",112],["fractureArm",130],["walking2",148],["arrest",166],["abdomen",186]],
+  intro:"A jackknifed tanker and everything behind it. <b>12 patients</b>, including the worst night of someone's life. Save at least <b>8</b>. Triage hard, tag honest, load reds first."},
+ {name:"Endless — The Long Night",quota:0,trip:20,supplies:{tourniquet:3,airway:3,iv:3,splint:3,pain:4},
+  seq:null,endless:true,
+  intro:"No quota, no dawn. Waves keep coming until <b>three preventable deaths</b> end your night. How many can you bring home?"}
+];
+var SPOTS=[
+ {x:175,y:522,s:1.22},{x:405,y:538,s:1.3},{x:615,y:520,s:1.2},{x:620,y:438,s:0.94},
+ {x:220,y:432,s:0.92},{x:420,y:442,s:0.96},{x:615,y:358,s:0.66},{x:355,y:352,s:0.63},
+ {x:490,y:360,s:0.66},{x:115,y:458,s:1.02}
+];
+var SKIN=["#f2c9a0","#e0ac82","#c68642","#8d5524","#ffdbac","#a9714b"];
+var BLANKET=["#2c5468","#6e2c36","#33523e","#4c4066","#7d5a2a","#2c445c","#5e3a4c"];
+var CLOTH=["#33506e","#6e3038","#33523e","#4c4066","#7d5a2a","#2c4e55","#5e3a4c","#454f5a"];
+var PANTS=["#26384c","#3c3430","#2e4038","#443a52","#24303e"];
+function rnd(a,b){return a+Math.random()*(b-a)}
+function irnd(a,b){return Math.round(rnd(a,b))}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function fmtClock(s){s=Math.max(0,Math.floor(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+/* ============================== STATE ============================== */
+var G={
+ screen:"title",shiftIdx:0,time:0,patients:[],queue:[],selected:null,action:null,
+ score:0,saved:0,critical:0,deaths:0,strikes:0,tagsRight:0,tagsTotal:0,treatRight:0,
+ supplies:{},supplyCap:{},amb:{state:"scene",loaded:[],eta:0,reportIn:-1,x:0},
+ medic:{x:690,y:478,tx:690,ty:478,moving:false,kneel:0,face:1,view:'side'},
+ cpr:null,endlessWave:0,nameIdx:0,over:false,beepT:0,alarmT:0,muted:false,handbookFrom:"title"
+};
+var $=function(id){return document.getElementById(id)};
+var cbCareer={done:{},best:{},savedTotal:0,shifts:0,bestEndlessSaved:0,bestEndlessWave:0};
+try{var _cbv=JSON.parse(localStorage.getItem('ofsave_codeblue')||'null');if(_cbv)cbCareer=_cbv;}catch(e){}
+function cbSave(){try{localStorage.setItem('ofsave_codeblue',JSON.stringify(cbCareer))}catch(e){}}
+function cbRenderCareer(){var el=$("cbCareer");if(!el)return;if(!cbCareer.shifts){el.textContent="Career record: no shifts completed yet — results save here automatically.";return}var parts=[];for(var i=0;i<3;i++){if(cbCareer.best[i]!=null)parts.push("Shift "+(i+1)+" best "+cbCareer.best[i]+(cbCareer.done[i]?" ✓":""))}if(cbCareer.bestEndlessSaved||cbCareer.bestEndlessWave)parts.push("Endless best: "+cbCareer.bestEndlessSaved+" saved, wave "+cbCareer.bestEndlessWave);el.textContent="Career: "+cbCareer.shifts+" shifts worked · "+cbCareer.savedTotal+" patients saved"+(parts.length?" · "+parts.join(" · "):"");}
+var canvas=$("game"),ctx=canvas.getContext("2d");
+/* ============================== AUDIO ============================== */
+var AC=null,master=null,rainGain=null;
+function initAudio(){
+ if(AC){if(AC.state==="suspended")AC.resume();return}
+ try{
+  AC=new (window.AudioContext||window.webkitAudioContext)();
+  master=AC.createGain();master.gain.value=G.muted?0:0.9;master.connect(AC.destination);
+  var len=AC.sampleRate*2,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0),last=0;
+  for(var i=0;i<len;i++){var w=Math.random()*2-1;last=(last+0.02*w)/1.02;d[i]=last*3.2}
+  var src=AC.createBufferSource();src.buffer=buf;src.loop=true;
+  var f=AC.createBiquadFilter();f.type="lowpass";f.frequency.value=900;
+  rainGain=AC.createGain();rainGain.gain.value=0.05;
+  src.connect(f);f.connect(rainGain);rainGain.connect(master);src.start();
+ }catch(e){AC=null}
+}
+function tone(freq,dur,type,vol,slideTo,delay){
+ if(!AC||G.muted)return;
+ var t=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();
+ o.type=type||"sine";o.frequency.setValueAtTime(freq,t);
+ if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+ g.gain.setValueAtTime(vol||0.04,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+ o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.02);
+}
+function sfx(name){
+ if(!AC||G.muted)return;
+ if(name==="beep")tone(880,0.07,"sine",0.035);
+ else if(name==="alarm"){tone(1180,0.12,"square",0.018);tone(880,0.12,"square",0.018,null,0.14)}
+ else if(name==="radio"){tone(1320,0.06,"square",0.02);tone(990,0.08,"square",0.02,null,0.08)}
+ else if(name==="good"){tone(660,0.1,"sine",0.04);tone(990,0.14,"sine",0.04,null,0.1)}
+ else if(name==="bad")tone(220,0.25,"sawtooth",0.03,160);
+ else if(name==="tag")tone(520,0.06,"triangle",0.05);
+ else if(name==="siren"){for(var i=0;i<3;i++){tone(720,0.45,"triangle",0.028,1150,i*0.9);tone(1150,0.45,"triangle",0.028,720,i*0.9+0.45)}}
+ else if(name==="flat")tone(880,0.9,"sine",0.045);
+ else if(name==="thump")tone(70,0.12,"sine",0.14,45);
+}
+/* ============================== PATIENTS ============================== */
+function makePatient(key){
+ var a=ARCH[key];
+ var p={
+  id:Math.random().toString(36).slice(2,8),key:key,arch:a,
+  name:NAMES[G.nameIdx%NAMES.length],age:irnd(19,78),
+  trueTag:a.tag,health:a.health,startHealth:a.health,rate:a.rate,
+  rr:irnd(a.rr[0],a.rr[1]),pulse:irnd(a.pulse[0],a.pulse[1]),spo2:irnd(a.spo2[0],a.spo2[1]),
+  pain:irnd(a.pain[0],a.pain[1]),
+  assessed:false,tagged:null,firstTag:null,treated:{},needs:a.needs.slice(),
+  resolved:false,outcome:null,outcomeWhy:"",spot:null,x:0,y:0,s:1,
+  skin:SKIN[irnd(0,SKIN.length-1)],blanket:BLANKET[irnd(0,BLANKET.length-1)],
+  hair:["#241a12","#4a3220","#6e6259","#14100d","#7d5f36","#3b332c"][irnd(0,5)],
+  cloth:CLOTH[irnd(0,CLOTH.length-1)],pants:PANTS[irnd(0,PANTS.length-1)],hairStyle:irnd(0,5),
+  build:rnd(0.86,1.16),outfit:irnd(0,4),beard:Math.random()<0.26,blanketUp:Math.random()<0.5,
+  shoe:["#232a33","#4a3423","#5e2430","#2c4a5e","#6b6f66"][irnd(0,4)],
+  phase:rnd(0,6.28),blood:rnd(0.2,0.5),dead:false,rosc:false,removeIn:-1,warned:false,critWarned:false,
+  loadHealth:null,arrivedAt:G.time
+ };
+ G.nameIdx++;
+ return p;
+}
+function freeSpot(){
+ var used={};
+ G.patients.forEach(function(p){if(p.spot!==null&&!p.gone)used[p.spot]=true});
+ for(var i=0;i<SPOTS.length;i++)if(!used[i])return i;
+ return null;
+}
+function spawnPatient(key){
+ var p=makePatient(key),si=freeSpot();
+ if(si===null){G.queue.unshift({key:key,at:G.time+4});return}
+ p.spot=si;p.x=SPOTS[si].x;p.y=SPOTS[si].y;p.s=SPOTS[si].s;
+ G.patients.push(p);
+ log("New patient brought in — "+(p.arch.walking?"walking wounded":"on a backboard")+".","" );
+ sfx("radio");
+ if(!G.selected)selectPatient(p);
+ refreshPanel();
+}
+function activePatients(){return G.patients.filter(function(p){return !p.gone&&!p.loaded})}
+function displayVitals(p){
+ var v={rr:p.rr,pulse:p.pulse,spo2:p.spo2,bp:p.arch.bp,cap:p.arch.cap,pain:p.pain,
+        conscious:p.arch.conscious,pupils:p.arch.pupils};
+ if(p.dead||p.arch.expectant){v.rr=0;v.pulse=0;v.spo2=0;v.bp="—";return v}
+ if(p.arch.arrest&&!p.rosc){v.rr=0;v.pulse=0;v.spo2=0;return v}
+ if(p.rosc){v.pulse=112;v.rr=p.treated.airway?16:10;v.spo2=p.treated.airway?95:89;v.bp="96/60";v.conscious="Unresponsive, groaning";return v}
+ var drop=clamp((p.startHealth-p.health)/60,0,1);
+ if(p.needs.indexOf("airway")>=0&&p.treated.airway){
+   v.rr=p.rr<10?16:22;v.spo2=96;v.pulse=Math.max(96,p.pulse-14);
+ }else if(drop>0.15){
+   if(v.rr>0&&v.rr<30)v.rr=Math.round(v.rr+drop*5);
+   if(v.pulse>0)v.pulse=Math.round(v.pulse+drop*16);
+   if(v.spo2>0)v.spo2=Math.max(80,Math.round(v.spo2-drop*6));
+ }
+ if(p.treated.tourniquet&&p.arch.bleeding)v.pulse=Math.max(100,v.pulse-12);
+ if(p.treated.iv)v.pulse=Math.max(98,v.pulse-10);
+ if(p.treated.pain)v.pain=Math.max(1,v.pain-4);
+ if(p.health<32&&!p.arch.walking)v.conscious="Barely responsive";
+ return v;
+}
+function trendOf(p){
+ if(p.arch.expectant)return{text:"Expectant — no signs of life",cls:"crit"};
+ if(p.dead)return{text:"Deceased",cls:"crit"};
+ if(p.arch.arrest&&!p.rosc)return{text:"CARDIAC ARREST — CPR now",cls:"crit"};
+ var untreated=p.needs.filter(function(n){return !p.treated[n]});
+ if(p.health<30)return{text:"CRITICAL — deteriorating fast",cls:"crit"};
+ if(untreated.length&&p.rate>0.2)return{text:"Worsening — needs "+untreated.map(treatName).join(" + "),cls:"worse"};
+ if(untreated.length)return{text:"Holding, but needs "+untreated.map(treatName).join(" + "),cls:"worse"};
+ return{text:"Stable for transport",cls:"stable"};
+}
+function treatName(id){for(var i=0;i<TREATMENTS.length;i++)if(TREATMENTS[i].id===id)return TREATMENTS[i].name;return id}
+/* ============================== SHIFT FLOW ============================== */
+function showOverlay(id){
+ ["titleOverlay","handbookOverlay","introOverlay","pauseOverlay","summaryOverlay"].forEach(function(o){
+   $(o).classList.toggle("show",o===id);
+ });
+}
+function startShift(idx){
+ G.shiftIdx=idx;var sh=SHIFTS[idx];
+ G.time=0;G.patients=[];G.queue=[];G.selected=null;G.action=null;G.cpr=null;
+ G.score=0;G.saved=0;G.critical=0;G.deaths=0;G.strikes=0;G.tagsRight=0;G.tagsTotal=0;G.treatRight=0;
+ G.supplies={};G.supplyCap={};
+ Object.keys(sh.supplies).forEach(function(k){G.supplies[k]=sh.supplies[k];G.supplyCap[k]=sh.supplies[k]});
+ G.amb={state:"scene",loaded:[],eta:0,reportIn:-1,x:0};
+ G.medic={x:690,y:478,tx:690,ty:478,moving:false,kneel:0,face:1,view:'side'};
+ G.endlessWave=0;G.nameIdx=irnd(0,10);G.over=false;
+ $("log").innerHTML="";
+ $("shiftName").textContent=sh.name;
+ $("introTitle").textContent=sh.name;
+ $("introBody").innerHTML=sh.intro+"<br><br>Supplies on your belt: "+
+   Object.keys(sh.supplies).map(function(k){return "<b>"+sh.supplies[k]+"×</b> "+treatName(k)}).join(" · ")+
+   ".<br>Ambulance round trip: about <b>"+sh.trip+"s</b>. Assess → tag → treat → load reds first.";
+ G.screen="intro";showOverlay("introOverlay");refreshPanel();
+}
+function beginShift(){
+ var sh=SHIFTS[G.shiftIdx];
+ G.screen="playing";showOverlay(null);
+ if(sh.endless){queueEndlessWave()}
+ else G.queue=sh.seq.map(function(s){return{key:s[0],at:s[1]}});
+ log("On scene. Rain, flares, and dispatch in your ear. Go.","good");
+ sfx("radio");refreshPanel();
+}
+function queueEndlessWave(){
+ G.endlessWave++;
+ var pool=["walking","splintLeg","abdomen","bleedArm","fractureArm","walking2"];
+ if(G.endlessWave>=2)pool.push("chest","shock","airwayObs");
+ if(G.endlessWave>=3)pool.push("bleedLeg","expectant","arrest");
+ var n=Math.min(2+G.endlessWave,5),base=G.time;
+ for(var i=0;i<n;i++)G.queue.push({key:pool[irnd(0,pool.length-1)],at:base+i*rnd(10,20)});
+ log("Dispatch: wave "+G.endlessWave+" incoming — "+n+" more patients.","");
+}
+function endShift(){
+ if(G.over)return;G.over=true;G.screen="summary";G.cpr=null;$("cprBox").classList.remove("show");
+ var sh=SHIFTS[G.shiftIdx];
+ var win=sh.endless?G.strikes<3:(G.saved>=sh.quota&&G.strikes<3);
+ $("summaryTitle").textContent=sh.name+" — Report";
+ var v=$("summaryVerdict");
+ if(sh.endless){v.textContent="The night took three. You brought home "+G.saved+".";v.className="lose"}
+ else if(win){v.textContent="Quota met. The road gives them back tonight.";v.className="win"}
+ else{v.textContent=G.strikes>=3?"Three preventable deaths. The shift is pulled.":"Quota missed — "+G.saved+" of "+sh.quota+" saved.";v.className="lose"}
+ var timeBonus=win&&!sh.endless?Math.max(0,Math.round((420-G.time)/2)):0;
+ G.score+=timeBonus;
+ if(sh.endless){if(G.saved>cbCareer.bestEndlessSaved)cbCareer.bestEndlessSaved=G.saved;if(G.endlessWave>cbCareer.bestEndlessWave)cbCareer.bestEndlessWave=G.endlessWave;}
+ else{if(cbCareer.best[G.shiftIdx]==null||G.score>cbCareer.best[G.shiftIdx])cbCareer.best[G.shiftIdx]=G.score;if(win)cbCareer.done[G.shiftIdx]=true;}
+ cbCareer.shifts++;cbCareer.savedTotal+=G.saved;cbSave();cbRenderCareer();
+ $("scoreLine").innerHTML="Score <b>"+G.score+"</b>"+(timeBonus?" (incl. +"+timeBonus+" time bonus)":"")+
+  " · Saved <b>"+G.saved+"</b> ("+G.critical+" critical) · Died <b>"+G.deaths+"</b> · Preventable <b>"+G.strikes+"</b><br>"+
+  "Tags correct <b>"+G.tagsRight+"/"+G.tagsTotal+"</b> · Right treatments <b>"+G.treatRight+"</b> · Shift time <b>"+fmtClock(G.time)+"</b>";
+ var list=$("outcomeList");list.innerHTML="";
+ G.patients.forEach(function(p){
+   var d=document.createElement("div");d.className="outcome";
+   var res=p.outcome||"—",cls="res-expectant";
+   if(res.indexOf("Survived")===0)cls="res-saved";else if(res.indexOf("Critical")===0)cls="res-critical";
+   else if(res.indexOf("Died")===0)cls="res-died";
+   d.innerHTML="<div class='head'><span>"+p.name+", "+p.age+" — "+p.arch.injury+"</span><span class='"+cls+"'>"+res+"</span></div>"+
+     "<div class='why'>True tag <b>"+p.trueTag+"</b> · you tagged <b>"+(p.firstTag||"never")+"</b>"+
+     (p.firstTag&&p.firstTag!==p.trueTag?" ✗":" ✓")+" · "+(p.outcomeWhy||"")+"<br>"+p.arch.why+"</div>";
+   list.appendChild(d);
+ });
+ $("nextBtn").style.display=(!sh.endless&&G.shiftIdx<2)?"":"none";
+ showOverlay("summaryOverlay");refreshPanel();
+}
+function checkShiftEnd(){
+ if(G.screen!=="playing"||G.over)return;
+ var sh=SHIFTS[G.shiftIdx];
+ if(G.strikes>=3){endShift();return}
+ if(sh.endless){
+   if(G.queue.length===0&&activePatients().every(function(p){return p.resolved})&&G.amb.loaded.length===0)queueEndlessWave();
+   return;
+ }
+ var allArrived=G.queue.length===0;
+ var allDone=G.patients.length>0&&G.patients.every(function(p){return p.resolved});
+ if(allArrived&&allDone&&G.amb.reportIn<0)endShift();
+}
+/* ============================== ACTIONS ============================== */
+var toastTimer=null;
+function toast(msg,bad){
+ var t=$("toast");t.textContent=msg;t.className="show"+(bad?" bad":"");
+ clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.className=""},2600);
+}
+function log(msg,cls){
+ var d=document.createElement("div");d.className="log-entry"+(cls?" "+cls:"");
+ d.innerHTML="<span class='t'>"+fmtClock(G.time)+"</span>"+msg;
+ var box=$("log");box.insertBefore(d,box.firstChild);
+ while(box.children.length>26)box.removeChild(box.lastChild);
+}
+function medicSpot(p,type,id){
+ var dx=40;
+ if(type==="assess")dx=20;
+ else if(type==="cpr")dx=84;
+ else if(type==="load")dx=-132*p.s; // head end: she pushes the stretcher to the ambulance
+ else if(type==="bus")dx=54;    // beside them: she walks them toward the bus
+ else if(type==="treat"){
+  if(id==="airway")dx=-30;
+  else if(id==="tourniquet")dx=(p.key==="bleedLeg"?72:-2);
+  else if(id==="splint")dx=(p.key==="fractureArm"?6:34);
+  else if(id==="iv")dx=30;
+  else if(id==="pain")dx=20;
+ }
+ G.medic.tx=clamp(p.x+dx,60,900);G.medic.ty=clamp(p.y+34,300,545);
+}
+function selectPatient(p){
+ G.selected=p;
+ if(p&&!p.gone&&!busy())medicSpot(p,null,null);
+ refreshPanel();
+}
+function busy(){return !!G.action||!!G.cpr}
+function startAction(type,p,dur,label,onDone){
+ if(busy()||G.screen!=="playing")return false;
+ G.action={type:type,p:p,t:0,dur:dur,label:label,onDone:onDone,started:false};
+ $("actionFill").style.width="0%";
+ if(p)medicSpot(p,type,null);
+ refreshPanel();return true;
+}
+function doAssess(){
+ var p=G.selected;if(!p||p.assessed||p.resolved)return;
+ startAction("assess",p,2,"Assessing "+p.name+"…",function(){
+   p.assessed=true;sfx("beep");
+   log(p.name+", "+p.age+": "+p.arch.injury+".");
+   refreshPanel();
+ });
+}
+function doTag(tag){
+ var p=G.selected;if(!p||G.screen!=="playing"||busy())return;
+ if(!p.assessed){toast("Assess "+p.name+" before you tag — vitals first.",true);return}
+ if(p.resolved||p.dead){toast(p.name+" is already resolved.",true);return}
+ if(p.tagged===tag)return;
+ var first=!p.firstTag;
+ p.tagged=tag;if(first)p.firstTag=tag;
+ sfx("tag");
+ if(first){
+   G.tagsTotal++;
+   if(tag===p.trueTag){G.tagsRight++;G.score+=100;toast(p.name+" tagged "+tag+" ✓ +100")}
+   else{G.score-=50;toast("Tagged "+tag+" — the signs say otherwise. You can re-tag.",true);sfx("bad")}
+ }else toast(p.name+" re-tagged "+tag+".");
+ if(tag==="BLACK"&&p.arch.expectant&&!p.resolved){
+   p.resolved=true;p.outcome="Expectant — tagged BLACK";p.outcomeWhy="Correctly left for the living.";p.removeIn=5;
+   log(p.name+" tagged BLACK, expectant. Moved aside with respect.","");
+ }
+ refreshPanel();checkShiftEnd();
+}
+function doTreat(id){
+ var p=G.selected;if(!p||G.screen!=="playing"||busy())return;
+ if(!p.assessed){toast("Assess first — treat the signs, not a guess.",true);return}
+ if(p.resolved||p.dead){toast("Nothing more to do for "+p.name+".",true);return}
+ if(p.treated[id]){toast(treatName(id)+" already done on "+p.name+".");return}
+ if(id==="cpr"){
+   var v=displayVitals(p);
+   if(v.pulse>0){toast(p.name+" has a pulse — CPR is not indicated.",true);return}
+   startCPR(p);return;
+ }
+ if(G.supplies[id]<=0){toast("Out of "+treatName(id).toLowerCase()+" — restock at the ambulance.",true);sfx("bad");return}
+ var tr=null;TREATMENTS.forEach(function(t){if(t.id===id)tr=t});
+ startAction("treat",p,tr.dur,treatName(id)+" — "+p.name+"…",function(){
+   if(G.supplies[id]<=0)return;
+   G.supplies[id]--;p.treated[id]=true;
+   var needed=p.needs.indexOf(id)>=0;
+   var comfort=id==="pain"&&p.pain>=6;
+   if(needed){G.treatRight++;G.score+=75;p.health=clamp(p.health+6,0,100);
+     toast(treatName(id)+" on "+p.name+" ✓ +75");sfx("good");
+     if(id==="tourniquet")log(p.name+": bleeding controlled.","good");
+     if(id==="airway")log(p.name+": airway open, oxygen on. Color coming back.","good");
+     if(id==="iv")log(p.name+": IV running, pulse easing.","good");
+     if(id==="splint")log(p.name+": splinted. Screaming downgraded to swearing.","good");
+   }else if(comfort){G.score+=25;toast("Pain eased for "+p.name+" +25");sfx("good")}
+   else{G.score-=25;toast(treatName(id)+" wasn't indicated for "+p.name+" — supply spent. −25",true);sfx("bad");
+     log(treatName(id)+" on "+p.name+": not indicated. Supply wasted.","bad")}
+   refreshPanel();
+ });
+ if(G.action){G.action.treatId=id;medicSpot(p,"treat",id)}
+}
+function startCPR(p){
+ G.cpr={p:p,good:0,marker:0,dir:1,speed:1.15,zoneStart:rnd(0.55,0.7),zoneW:0.2};
+ medicSpot(p,"cpr",null);
+ $("cprBox").classList.add("show");updateCPRUI();refreshPanel();
+ log("CPR started on "+p.name+" — compress in the green.","");
+}
+function updateCPRUI(){
+ if(!G.cpr)return;
+ $("cprZone").style.left=(G.cpr.zoneStart*100)+"%";
+ $("cprZone").style.width=(G.cpr.zoneW*100)+"%";
+ var pips="";for(var i=0;i<5;i++)pips+="<span class='"+(i<G.cpr.good?"on":"")+"'>♥</span>";
+ $("cprPips").innerHTML=pips;
+}
+function cprCompress(){
+ if(!G.cpr)return;
+ var c=G.cpr,p=c.p;sfx("thump");
+ if(c.marker>=c.zoneStart&&c.marker<=c.zoneStart+c.zoneW){
+   c.good++;p.health=clamp(p.health+7,0,100);toast("Good compression "+c.good+"/5");
+   if(c.good>=5){
+     G.cpr=null;$("cprBox").classList.remove("show");
+     if(p.arch.expectant){
+       G.score-=25;toast("No response. Catastrophic injury — this one was expectant. −25",true);sfx("flat");
+       log(p.name+": CPR with no response. Fixed pupils, catastrophic injury.","bad");
+     }else{
+       p.rosc=true;p.treated.cpr=true;p.health=clamp(p.health+18,0,82);G.treatRight++;G.score+=150;
+       toast("ROSC! "+p.name+" has a pulse back ✓ +150");sfx("good");
+       log(p.name+": pulse back! Airway next, then load fast.","good");
+     }
+     refreshPanel();return;
+   }
+ }else{
+   p.health=clamp(p.health-2,0,100);toast("Off rhythm — watch the green zone.",true);
+ }
+ c.zoneStart=rnd(0.15,0.75);c.speed=Math.min(1.9,c.speed+0.12);
+ updateCPRUI();
+}
+function doLoad(){
+ var p=G.selected;if(!p||G.screen!=="playing"||busy())return;
+ if(p.resolved||p.dead){toast(p.name+" can't be loaded.",true);return}
+ if(!p.tagged){toast("Tag "+p.name+" before loading — the hospital needs the call.",true);return}
+ if(G.amb.state!=="scene"){toast("Ambulance is out — ETA "+Math.ceil(G.amb.eta)+"s.",true);return}
+ if(G.amb.loaded.length>=2){toast("Both stretchers full — dispatch!",true);return}
+ if(p.arch.arrest&&!p.rosc){toast("No pulse — CPR first, or the ride means nothing.",true);return}
+ var redWaiting=activePatients().some(function(q){return q!==p&&q.tagged==="RED"&&!q.resolved&&!q.dead});
+ if(p.tagged!=="RED"&&redWaiting&&G.amb.loaded.length>=1){G.score-=40;toast("Last stretcher to a "+p.tagged+" while a RED waits — priority matters. −40",true)}
+ startAction("load",p,3,"Loading "+p.name+"…",function(){
+   p.loaded=true;p.loadHealth=p.health;p.gone=true;p.spot=null;
+   G.amb.loaded.push(p);
+   log(p.name+" ("+p.tagged+") loaded. Stretcher "+G.amb.loaded.length+"/2.","");
+   sfx("radio");
+   var next=activePatients().filter(function(q){return !q.resolved})[0];
+   selectPatient(next||null);
+   if(G.amb.loaded.length>=2)toast("Stretchers full — DISPATCH when ready.");
+   refreshPanel();
+ });
+}
+function doBus(){
+ var p=G.selected;if(!p||G.screen!=="playing"||busy())return;
+ if(p.resolved||p.dead)return;
+ if(!p.tagged){toast("Tag "+p.name+" first.",true);return}
+ if(p.tagged!=="GREEN"){toast("The walking bus is for GREEN tags — "+p.name+" is "+p.tagged+".",true);return}
+ startAction("bus",p,2,"Walking "+p.name+" to the bus…",function(){
+   p.resolved=true;p.gone=true;p.spot=null;
+   if(p.trueTag==="GREEN"){p.outcome="Survived — walking wounded";p.outcomeWhy="Bus to hospital, treated and released.";G.saved++;G.score+=200;
+     log(p.name+" on the bus, waving with the good arm. Saved.","good");sfx("good")}
+   else{p.outcome="Critical — deteriorated on the bus";p.outcomeWhy="Tagged GREEN but was "+p.trueTag+"; bus crew diverted to ER.";G.critical++;G.score-=100;
+     log(p.name+" crashed on the bus — that was no GREEN. Diverted, critical.","bad");sfx("bad")}
+   var next=activePatients().filter(function(q){return !q.resolved})[0];
+   selectPatient(next||null);refreshPanel();checkShiftEnd();
+ });
+}
+function doRestock(){
+ if(G.screen!=="playing"||busy())return;
+ if(G.amb.state!=="scene"){toast("Ambulance is out — no restock until it returns.",true);return}
+ var missing=Object.keys(G.supplyCap).some(function(k){return G.supplies[k]<G.supplyCap[k]});
+ if(!missing){toast("Belt's already full.");return}
+ G.medic.tx=742;G.medic.ty=472;
+ startAction("restock",null,4,"Restocking at the ambulance…",function(){
+   Object.keys(G.supplyCap).forEach(function(k){G.supplies[k]=G.supplyCap[k]});
+   toast("Supplies restocked ✓");sfx("good");log("Restocked at the ambulance.","good");refreshPanel();
+ });
+}
+function doDispatch(){
+ if(G.screen!=="playing"||G.amb.state!=="scene"||G.amb.loaded.length===0)return;
+ var sh=SHIFTS[G.shiftIdx];
+ G.amb.state="away";G.amb.eta=sh.trip;G.amb.reportIn=sh.trip*0.5;
+ var names=G.amb.loaded.map(function(p){return p.name+" ("+p.tagged+")"}).join(", ");
+ log("Ambulance dispatched: "+names+". Back in ~"+sh.trip+"s.","");
+ sfx("siren");toast("Ambulance rolling — you're alone with the rest.");
+ refreshPanel();
+}
+function hospitalReport(){
+ var loaded=G.amb.loaded.slice();
+ loaded.forEach(function(p){
+   p.resolved=true;
+   var untreated=p.needs.filter(function(n){return !p.treated[n]});
+   if(p.arch.expectant){
+     p.outcome="Died — expectant";p.outcomeWhy="A stretcher spent on someone beyond saving.";
+     G.score-=100;log("Hospital: "+p.name+" was expectant on arrival. That stretcher cost time.","bad");
+   }else if(p.loadHealth>=38){
+     p.outcome="Survived";p.outcomeWhy=untreated.length?"Made it despite missing "+untreated.map(treatName).join(", ")+".":"Treated right, loaded in time.";
+     G.saved++;G.score+=300;log("Hospital: "+p.name+" stable, going to make it. +300","good");sfx("good");
+   }else if(p.loadHealth>=20||(p.loadHealth>=10&&untreated.length===0)){
+     p.outcome="Critical — survived";p.outcomeWhy="Arrived on the edge"+(untreated.length?", missing "+untreated.map(treatName).join(", "):"")+". ICU, but alive.";
+     G.saved++;G.critical++;G.score+=200;log("Hospital: "+p.name+" critical but alive. +200","good");
+   }else{
+     p.outcome="Died en route";p.outcomeWhy="Too far gone by loading time"+(untreated.length?" — never got "+untreated.map(treatName).join(", "):"")+".";
+     G.deaths++;G.strikes++;G.score-=300;
+     log("Hospital: "+p.name+" didn't make the ride. Preventable. −300","bad");sfx("flat");
+   }
+ });
+ G.amb.loaded=[];
+ refreshPanel();checkShiftEnd();
+}
+/* ============================== UPDATE ============================== */
+function medicScale(y){return clamp(0.6+(y-292)/308*0.78,0.6,1.38)}
+/* During load/bus the medic moves WITH the patient: pushing the stretcher
+   from its head end toward the ambulance, or walking the walking-wounded
+   toward the bus. Same interpolation drawPatient uses, so hands, feet and
+   facing all travel together — nobody glides backward. */
+function escortMedic(a){
+ var m=G.medic,p=a.p;
+ var prog=clamp(a.t/a.dur,0,1),ease=prog*prog*(3-2*prog);
+ var ox=m.x,oy=m.y;
+ if(a.type==="load"){
+  var sx=p.x+(738-p.x)*ease,sy=p.y+(472-p.y)*ease,ss=p.s*(1-0.13*ease);
+  m.x=sx-132*ss;m.y=sy+34;m.face=1;m.view="side";
+ }else{
+  var px=p.x+(-70-p.x)*ease,py=p.y+(548-p.y)*ease*0.55;
+  if(px<=150){m.moving=false;m.tx=m.x;m.ty=m.y;return} // let them walk the last stretch
+  m.x=px+54;m.y=py+30;m.face=-1;m.view="side";
+ }
+ var moved=Math.hypot(m.x-ox,m.y-oy);
+ m.walkPh=(m.walkPh||0)+moved*0.058/medicScale(m.y);
+ m.tx=m.x;m.ty=m.y;m.moving=moved>0.05;
+}
+function update(dt){
+ if(G.screen!=="playing")return;
+ G.time+=dt;
+ // arrivals (in scheduled order, so the first patient is selected first)
+ var due=[];
+ G.queue=G.queue.filter(function(q){if(G.time>=q.at){due.push(q);return false}return true});
+ due.sort(function(a,b){return a.at-b.at});
+ due.forEach(function(q){spawnPatient(q.key)});
+ // medic movement: facing and view always match the travel direction —
+ // sideways travel is profile, depth travel is front (toward camera) or
+ // back (away). Walk phase is tied to distance so stance feet stay planted.
+ var m=G.medic,dx=m.tx-m.x,dy=m.ty-m.y,dist=Math.hypot(dx,dy);
+ m.moving=dist>6;
+ if(m.moving){var sp=260*dt,step=Math.min(sp,dist);m.x+=dx/dist*step;m.y+=dy/dist*step;
+  m.walkPh=(m.walkPh||0)+step*0.058/medicScale(m.y);
+  if(dx<-4)m.face=-1;else if(dx>4)m.face=1;
+  if(Math.abs(dy)>Math.abs(dx)*1.3)m.view=dy>0?"front":"back";
+  else if(Math.abs(dx)>Math.abs(dy)*0.85)m.view="side"}
+ m.kneel+= ((busy()&&!m.moving?1:0)-m.kneel)*Math.min(1,dt*6);
+ // action progress (only once medic arrives; load/bus keep moving with her)
+ if(G.action){
+   var a=G.action;
+   var escort=a.type==="load"||a.type==="bus";
+   if(!m.moving||(a.started&&escort)){a.started=true;a.t+=dt;
+     if(a.started&&escort&&a.p)escortMedic(a);
+     if(a.t>=a.dur){G.action=null;a.onDone&&a.onDone();
+       if(G.selected&&!G.selected.gone)medicSpot(G.selected,null,null);
+       refreshPanel()}
+   }
+ }
+ // CPR marker
+ if(G.cpr){
+   var c=G.cpr;c.marker+=c.dir*c.speed*dt;
+   if(c.marker>1){c.marker=1;c.dir=-1}if(c.marker<0){c.marker=0;c.dir=1}
+   $("cprMarker").style.left="calc("+(c.marker*100)+"% - 2px)";
+ }
+ // deterioration
+ G.patients.forEach(function(p){
+   if(p.gone||p.resolved&&!p.loaded&&p.arch.expectant){}
+   if(p.removeIn>0){p.removeIn-=dt;if(p.removeIn<=0){p.gone=true;p.spot=null;if(G.selected===p)selectPatient(null);refreshPanel()}return}
+   if(p.gone||p.loaded||p.dead||p.arch.expectant||p.resolved)return;
+   var untreated=p.needs.filter(function(n){return !p.treated[n]});
+   var rate=p.rate;
+   if(p.needs.length&&untreated.length===0)rate=p.arch.walking?0:-0.12;
+   else if(untreated.length<p.needs.length)rate=p.rate*0.45;
+   if(p.arch.arrest&&p.rosc&&!p.treated.airway)rate=0.35;
+   p.health=clamp(p.health-rate*dt,0,100);
+   if(p.arch.bleeding&&!p.treated.tourniquet)p.blood=Math.min(1.6,p.blood+dt*0.03);
+   if(p.health<45&&!p.warned&&p.rate>0.2){p.warned=true;log(p.name+" is slipping — monitor's climbing.","bad");sfx("alarm")}
+   if(p.health<26&&!p.critWarned&&p.rate>0.05){p.critWarned=true;toast("⚠ "+p.name+" is critical!",true);sfx("alarm")}
+   if(p.health<=0&&!p.dead){
+     p.dead=true;p.resolved=true;p.outcome="Died on scene";
+     p.outcomeWhy=p.arch.arrest&&!p.rosc?"Arrest without successful CPR in time.":
+       "Waited too long"+(untreated.length?" — never got "+untreated.map(treatName).join(", "):"")+".";
+     p.removeIn=6;G.deaths++;G.strikes++;G.score-=300;
+     if(G.cpr&&G.cpr.p===p){G.cpr=null;$("cprBox").classList.remove("show")}
+     if(G.action&&G.action.p===p)G.action=null;
+     log(p.name+" flatlined on the asphalt. Preventable death. −300","bad");sfx("flat");
+     toast(p.name+" died on scene.",true);refreshPanel();checkShiftEnd();
+   }
+ });
+ // ambulance
+ if(G.amb.state==="away"){
+   G.amb.eta-=dt;
+   if(G.amb.reportIn>0){G.amb.reportIn-=dt;if(G.amb.reportIn<=0){G.amb.reportIn=-1;hospitalReport()}}
+   if(G.amb.eta<=0){G.amb.state="scene";G.amb.eta=0;log("Ambulance back on scene, stretchers empty.","good");sfx("radio");refreshPanel()}
+ }
+ // monitor beeps for selected patient
+ G.beepT-=dt;
+ var sel=G.selected;
+ if(sel&&sel.assessed&&!sel.gone&&!sel.dead){
+   var v=displayVitals(sel);
+   if(v.pulse>0&&G.beepT<=0){sfx("beep");G.beepT=60/v.pulse}
+ }
+ G.alarmT-=dt;
+ if(G.alarmT<=0){
+   G.alarmT=2.4;
+   var crit=activePatients().some(function(p){return p.assessed&&!p.resolved&&!p.dead&&p.health<26&&p.rate>0.05});
+   if(crit)sfx("alarm");
+ }
+ checkShiftEnd();
+}
+/* ============================== RENDER (2.5D) ============================== */
+var animT=0;
+var REDUCED=false;
+try{REDUCED=window.matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}
+var rainFar=[],rainNear=[];
+for(var ri=0;ri<140;ri++)rainFar.push({x:Math.random()*1000,y:Math.random()*620,l:rnd(6,11),v:rnd(300,460)});
+for(var rj=0;rj<85;rj++)rainNear.push({x:Math.random()*1040,y:Math.random()*640,l:rnd(16,30),v:rnd(640,940)});
+var PUDDLES=[
+ {x:250,y:472,rx:92,ry:13},{x:522,y:502,rx:122,ry:16},{x:702,y:456,rx:78,ry:11},
+ {x:392,y:406,rx:62,ry:9},{x:588,y:376,rx:48,ry:7},{x:150,y:548,rx:112,ry:15},
+ {x:762,y:542,rx:96,ry:13},{x:458,y:456,rx:70,ry:10},{x:310,y:352,rx:40,ry:6}
+];
+var FLARES=[
+ {x:108,y:432,s:0.8},{x:288,y:394,s:0.65},{x:508,y:410,s:0.7},{x:668,y:392,s:0.6},
+ {x:148,y:558,s:1.25,fg:true},{x:438,y:570,s:1.35,fg:true},{x:742,y:552,s:1.2,fg:true}
+];
+function hash(n){var v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function ellipse(x,y,rx,ry,fill){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,6.29);ctx.fillStyle=fill;ctx.fill()}
+function poly(pts,fill){ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(var i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill()}
+function shade(hex,amt){
+ var n=parseInt(hex.slice(1),16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+ r=clamp(Math.round(r+amt),0,255);g=clamp(Math.round(g+amt),0,255);b=clamp(Math.round(b+amt),0,255);
+ return "rgb("+r+","+g+","+b+")";
+}
+function vgrad(y0,y1,stops){
+ var g=ctx.createLinearGradient(0,y0,0,y1);
+ stops.forEach(function(s){g.addColorStop(s[0],s[1])});return g;
+}
+function strobe(){
+ var t=animT*(REDUCED?1.1:2.4),side=Math.floor(t)%2,f=t-Math.floor(t);
+ var inten=f<0.16?1:(f<0.3?0.22:(f<0.46?0.85:0.1));
+ if(REDUCED)inten*=0.45;
+ return{side:side,inten:inten,rgb:side===0?"255,45,65":"55,125,255"};
+}
+function ambPresent(){return clamp(1-G.amb.x/320,0,1)}
+function fogBank(x,y,rx,ry,alpha){
+ ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
+ var g=ctx.createRadialGradient(0,0,0,0,0,1);
+ g.addColorStop(0,"rgba(168,196,222,"+alpha+")");
+ g.addColorStop(0.65,"rgba(150,180,210,"+(alpha*0.55)+")");
+ g.addColorStop(1,"rgba(150,180,210,0)");
+ ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+}
+function glowDot(x,y,r,rgb,alpha){
+ var g=ctx.createRadialGradient(x,y,1,x,y,r);
+ g.addColorStop(0,"rgba("+rgb+","+alpha+")");
+ g.addColorStop(0.4,"rgba("+rgb+","+(alpha*0.38)+")");
+ g.addColorStop(1,"rgba("+rgb+",0)");
+ ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,6.29);ctx.fill();
+}
+function steamPuffs(x,y,s,seed,rgb,baseAlpha){
+ for(var i=0;i<6;i++){
+  var ph=(animT*0.13+hash(seed+i*3.7))%1;
+  var px=x-ph*26*s+Math.sin(ph*7+i)*7*s,py=y-ph*78*s,pr=(7+ph*27)*s;
+  var g=ctx.createRadialGradient(px,py,1,px,py,pr);
+  g.addColorStop(0,"rgba("+rgb+","+((1-ph)*baseAlpha)+")");
+  g.addColorStop(1,"rgba("+rgb+",0)");
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,pr,0,6.29);ctx.fill();
+ }
+}
+function breathVapor(x,y,s,phase){
+ var ph=(animT*0.3+phase)%1;
+ if(ph>0.4||REDUCED)return;
+ var a=(1-ph/0.4)*0.16;
+ for(var i=0;i<3;i++){
+  var px=x-(ph*26+i*7)*s,py=y-(ph*14+i*3)*s,pr=(3.5+ph*9+i*2.4)*s;
+  var g=ctx.createRadialGradient(px,py,0.5,px,py,pr);
+  g.addColorStop(0,"rgba(215,232,246,"+a+")");g.addColorStop(1,"rgba(215,232,246,0)");
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,pr,0,6.29);ctx.fill();
+ }
+}
+/* ---------- background layers ---------- */
+function drawSky(){
+ var sky=vgrad(0,300,[[0,"#061222"],[0.55,"#0d243c"],[0.85,"#163a58"],[1,"#21486a"]]);
+ ctx.fillStyle=sky;ctx.fillRect(0,0,960,300);
+ // lightning: brief, far, visual only
+ if(!REDUCED){
+  var cyc=animT%17;
+  var flash=(cyc<0.07)?0.5:((cyc>0.15&&cyc<0.23)?0.34:0);
+  if(flash>0){
+   var lg=vgrad(0,300,[[0,"rgba(190,215,245,"+(flash*0.32)+")"],[1,"rgba(190,215,245,0)"]]);
+   ctx.fillStyle=lg;ctx.fillRect(0,0,960,300);
+   ctx.strokeStyle="rgba(225,240,255,"+(flash*0.75)+")";ctx.lineWidth=2;ctx.lineJoin="round";
+   ctx.beginPath();ctx.moveTo(148,8);ctx.lineTo(132,58);ctx.lineTo(146,60);ctx.lineTo(118,128);
+   ctx.lineTo(140,92);ctx.lineTo(128,90);ctx.lineTo(150,44);ctx.stroke();
+  }
+ }
+ // moon behind cloud
+ glowDot(838,56,96,"205,226,248",0.34);
+ ctx.fillStyle="#dfe9f4";ctx.beginPath();ctx.arc(838,56,20,0,6.29);ctx.fill();
+ ctx.fillStyle="#0a1c30";ctx.beginPath();ctx.arc(852,48,17,0,6.29);ctx.fill();
+ // drifting cloud banks (two depths)
+ for(var layer=0;layer<2;layer++){
+  var drift=Math.sin(animT*(layer?0.016:0.009)+layer*2)*26;
+  ctx.fillStyle=layer?"rgba(10,24,40,.82)":"rgba(13,31,50,.62)";
+  for(var i=0;i<9;i++){
+   var cx=((i*137+layer*70+drift)%1060)-50,cy=18+layer*44+hash(i*3+layer)*30;
+   ctx.beginPath();
+   ctx.ellipse(cx,cy,88+hash(i+layer*9)*66,15+hash(i*5)*11,0,0,6.29);ctx.fill();
+   ctx.ellipse(cx+44,cy+7,58,12,0,0,6.29);ctx.fill();
+  }
+ }
+ // distant city + treeline silhouette
+ ctx.fillStyle="#0a1a2c";
+ ctx.beginPath();ctx.moveTo(0,292);
+ for(var hx=0;hx<=960;hx+=48)ctx.lineTo(hx,292-14-hash(hx)*26);
+ ctx.lineTo(960,292);ctx.closePath();ctx.fill();
+ var bx=238;
+ for(var bi=0;bi<11;bi++){
+  var bw=26+hash(bi*7)*38,bh=30+hash(bi*11)*58;
+  ctx.fillStyle="#081728";ctx.fillRect(bx,292-bh,bw,bh);
+  ctx.fillStyle="rgba(255,206,128,.8)";
+  for(var wy=0;wy<Math.floor(bh/11);wy++)for(var wx=0;wx<Math.floor(bw/10);wx++){
+   if(hash(bi*101+wy*13+wx*7)>0.55)ctx.fillRect(bx+4+wx*10,292-bh+6+wy*11,3.4,4.6);
+  }
+  bx+=bw+5;
+ }
+ // antenna beacon
+ if(Math.sin(animT*2.2)>0.4)glowDot(404,196,15,"255,60,70",0.8);
+ ctx.strokeStyle="#081728";ctx.lineWidth=3;
+ ctx.beginPath();ctx.moveTo(404,238);ctx.lineTo(404,198);ctx.stroke();
+ // pine treeline edges
+ ctx.fillStyle="#071524";
+ for(var ti=0;ti<26;ti++){
+  var side=ti<13?-1:1,tt=(ti%13)/12;
+  var tx=side<0?tt*250:960-tt*250,th=34+hash(ti*3)*40*(1-tt*0.4);
+  ctx.beginPath();ctx.moveTo(tx-13,292);ctx.lineTo(tx,292-th);ctx.lineTo(tx+13,292);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(tx-9,292-th*0.42);ctx.lineTo(tx,292-th*1.14);ctx.lineTo(tx+9,292-th*0.42);ctx.closePath();ctx.fill();
+ }
+ // far emergency glow beyond the trees (other units, far away)
+ var st=strobe();
+ glowDot(96,272,86,st.rgb,0.1+st.inten*0.13);
+ glowDot(884,268,74,st.side?"255,45,65":"55,125,255",0.08+st.inten*0.1);
+ // distant traffic behind the guardrail
+ var carX=((animT*34)%1180)-110;
+ glowDot(carX,284,26,"255,238,196",0.5);
+ ctx.fillStyle="#fff3cf";ctx.beginPath();ctx.arc(carX-5,284,2.4,0,6.29);ctx.arc(carX+5,284,2.4,0,6.29);ctx.fill();
+ var carX2=1070-((animT*46)%1180);
+ glowDot(carX2,288,20,"255,70,70",0.42);
+ ctx.fillStyle="#ff5a5a";ctx.beginPath();ctx.arc(carX2-4,288,2,0,6.29);ctx.arc(carX2+4,288,2,0,6.29);ctx.fill();
+ // highway gantry framing the vanishing point
+ ctx.fillStyle="#0c1f33";
+ ctx.fillRect(332,214,9,80);ctx.fillRect(619,214,9,80);
+ ctx.fillRect(326,206,308,9);
+ ctx.strokeStyle="rgba(130,170,205,.3)";ctx.lineWidth=1.6;
+ ctx.beginPath();ctx.moveTo(326,206);ctx.lineTo(634,206);ctx.stroke();
+ for(var gx=340;gx<630;gx+=24){ctx.beginPath();ctx.moveTo(gx,215);ctx.lineTo(gx+14,206);ctx.stroke()}
+ // dim green direction sign (blank reflective bars + arrow)
+ ctx.fillStyle="#10382c";rr(424,218,118,40,5);ctx.fill();
+ ctx.strokeStyle="rgba(220,240,230,.5)";ctx.lineWidth=1.6;rr(424,218,118,40,5);ctx.stroke();
+ ctx.fillStyle="rgba(225,242,234,.62)";
+ ctx.fillRect(434,228,58,5);ctx.fillRect(434,240,40,5);
+ poly([[502,226],[522,238],[502,250],[502,242],[494,242],[494,234],[502,234]],"rgba(225,242,234,.75)");
+ fogBank(480,292,560,34,0.34);
+ fogBank(180+Math.sin(animT*0.07)*36,278,300,26,0.26);
+ fogBank(790+Math.cos(animT*0.06)*32,284,320,28,0.26);
+}
+function streetlight(x,yBase,h,dir){
+ var topY=yBase-h,armX=x+dir*h*0.42;
+ ctx.strokeStyle="#16283c";ctx.lineCap="round";
+ ctx.lineWidth=Math.max(2.4,h*0.045);
+ ctx.beginPath();ctx.moveTo(x,yBase);ctx.lineTo(x,topY);ctx.stroke();
+ ctx.lineWidth=Math.max(2,h*0.032);
+ ctx.beginPath();ctx.moveTo(x,topY);ctx.quadraticCurveTo(x+dir*h*0.3,topY-h*0.06,armX,topY+h*0.02);ctx.stroke();
+ glowDot(armX,topY+h*0.05,h*0.62,"255,196,110",0.34);
+ ctx.fillStyle="#ffd9a0";ctx.beginPath();ctx.ellipse(armX,topY+h*0.05,h*0.055,h*0.032,0,0,6.29);ctx.fill();
+ // cone through rain + pool on wet road
+ var cg=vgrad(topY,yBase,[[0,"rgba(255,205,130,.13)"],[1,"rgba(255,205,130,0)"]]);
+ poly([[armX,topY+h*0.05],[armX-dir*h*0.34,yBase],[armX+dir*h*0.52,yBase]],cg);
+ ellipse(armX+dir*h*0.08,yBase+3,h*0.46,h*0.075,"rgba(255,196,110,.13)");
+}
+function guardrail(side){
+ var pts=[];
+ for(var i=0;i<=9;i++){
+  var t=i/9,pow=Math.pow(t,1.65);
+  var y=300+pow*302;
+  var x=side<0?(338-372*pow):(622+372*pow);
+  pts.push({x:x,y:y,t:t,h:4+27*pow});
+ }
+ // posts
+ pts.forEach(function(p){
+  ctx.fillStyle="#22374c";
+  ctx.fillRect(p.x-(1.6+p.t*4),p.y-p.h*0.9,3.2+p.t*8,p.h*1.25);
+ });
+ // rail segments, widening toward camera
+ ctx.lineCap="round";
+ for(var s=0;s<pts.length-1;s++){
+  var a=pts[s],b=pts[s+1];
+  ctx.strokeStyle="#4d6379";ctx.lineWidth=a.h*0.62;
+  ctx.beginPath();ctx.moveTo(a.x,a.y-a.h*0.72);ctx.lineTo(b.x,b.y-b.h*0.72);ctx.stroke();
+  ctx.strokeStyle="rgba(205,228,246,.5)";ctx.lineWidth=Math.max(1,a.h*0.13);
+  ctx.beginPath();ctx.moveTo(a.x,a.y-a.h*0.92);ctx.lineTo(b.x,b.y-b.h*0.92);ctx.stroke();
+  ctx.strokeStyle="rgba(8,16,26,.55)";ctx.lineWidth=Math.max(1,a.h*0.16);
+  ctx.beginPath();ctx.moveTo(a.x,a.y-a.h*0.44);ctx.lineTo(b.x,b.y-b.h*0.44);ctx.stroke();
+ }
+ // amber reflectors
+ pts.forEach(function(p,i){
+  if(i===0)return;
+  glowDot(p.x,p.y-p.h*0.72,5+p.t*13,"255,170,60",0.32);
+  ctx.fillStyle="#ffbe62";ctx.beginPath();ctx.arc(p.x,p.y-p.h*0.72,1.4+p.t*2.6,0,6.29);ctx.fill();
+ });
+}
+function drawGround(){
+ // shoulders
+ ctx.fillStyle=vgrad(292,600,[[0,"#10222e"],[1,"#08141d"]]);ctx.fillRect(0,292,960,308);
+ for(var gi=0;gi<130;gi++){
+  var gx=hash(gi*3.1)*960,gy=300+hash(gi*7.7)*292;
+  ctx.fillStyle="rgba(90,140,120,"+(0.05+hash(gi)*0.09)+")";
+  ctx.fillRect(gx,gy,2+hash(gi*2)*5,1.6);
+ }
+ // asphalt trapezoid to vanishing point
+ var road=vgrad(292,600,[[0,"#2b425c"],[0.3,"#20344a"],[0.7,"#16283e"],[1,"#0e1e30"]]);
+ poly([[350,292],[610,292],[1040,600],[-80,600]],road);
+ // wet sky sheen down the middle
+ var sheen=vgrad(292,600,[[0,"rgba(150,195,232,.20)"],[0.5,"rgba(130,175,220,.07)"],[1,"rgba(120,165,210,.03)"]]);
+ poly([[428,292],[532,292],[760,600],[200,600]],sheen);
+ // asphalt speckle + cracks
+ for(var ai=0;ai<240;ai++){
+  var at=Math.pow(hash(ai*1.37),1.4),ay=296+at*298;
+  var axL=350-430*((ay-292)/308),axR=610+430*((ay-292)/308);
+  var ax=axL+hash(ai*2.91)*(axR-axL);
+  ctx.fillStyle="rgba(200,222,242,"+(0.03+hash(ai*5)*0.06)+")";
+  ctx.fillRect(ax,ay,1+at*2.6,1+at*1.4);
+ }
+ ctx.strokeStyle="rgba(5,10,18,.5)";ctx.lineWidth=1.6;
+ [[300,470,360,512,338,560],[640,420,600,468,632,520],[470,360,500,392,482,428]].forEach(function(c){
+  ctx.beginPath();ctx.moveTo(c[0],c[1]);ctx.lineTo(c[2],c[3]);ctx.lineTo(c[4],c[5]);ctx.stroke();
+ });
+ // edge lines
+ ctx.lineCap="round";
+ ctx.strokeStyle="rgba(255,209,102,.55)";ctx.lineWidth=3.4;
+ ctx.beginPath();ctx.moveTo(363,294);ctx.lineTo(-38,600);ctx.stroke();
+ ctx.strokeStyle="rgba(232,242,250,.5)";
+ ctx.beginPath();ctx.moveTo(597,294);ctx.lineTo(998,600);ctx.stroke();
+ // converging lane dashes
+ [415,480,545].forEach(function(lx,li){
+  var bx=480+(lx-480)*4.6;
+  for(var d=0;d<7;d++){
+   var t0=d/7+0.02,t1=t0+0.062;
+   var p0=Math.pow(t0,1.75),p1=Math.pow(t1,1.75);
+   ctx.strokeStyle="rgba(235,243,250,"+(0.2+p0*0.34)+")";
+   ctx.lineWidth=1.4+p0*6.4;
+   ctx.beginPath();
+   ctx.moveTo(lx+(bx-lx)*p0,294+p0*306);
+   ctx.lineTo(lx+(bx-lx)*p1,294+p1*306);
+   ctx.stroke();
+  }
+ });
+ guardrail(-1);guardrail(1);
+ streetlight(316,302,46,1);
+ streetlight(202,372,82,1);
+ streetlight(646,302,46,-1);
+ // strobe light pools on wet asphalt
+ var st=strobe(),ap=ambPresent();
+ if(ap>0.02){
+  var poolX=st.side===0?540:700;
+  var pg=ctx.createRadialGradient(poolX,468,20,poolX,468,360);
+  pg.addColorStop(0,"rgba("+st.rgb+","+(0.2*st.inten*ap)+")");
+  pg.addColorStop(1,"rgba("+st.rgb+",0)");
+  ctx.save();ctx.translate(poolX,468);ctx.scale(1,0.24);ctx.translate(-poolX,-468);
+  ctx.fillStyle=pg;ctx.beginPath();ctx.arc(poolX,468,360,0,6.29);ctx.fill();ctx.restore();
+ }
+ drawPuddles(st,ap);
+ // glass + debris sparkle
+ for(var di=0;di<46;di++){
+  var dt2=Math.pow(hash(di*4.3),1.3),dy=330+dt2*252;
+  var dxL=350-430*((dy-292)/308),dx=dxL+hash(di*6.1)*(260+860*dt2);
+  var tw=0.25+0.75*Math.abs(Math.sin(animT*2.4+di*1.7));
+  ctx.fillStyle="rgba(190,220,245,"+(0.16*tw+0.06)+")";
+  ctx.beginPath();ctx.moveTo(dx,dy);ctx.lineTo(dx+3+dt2*6,dy+1.4);ctx.lineTo(dx+1.4,dy+2.6+dt2*3);ctx.closePath();ctx.fill();
+ }
+}
+function drawPuddles(st,ap){
+ PUDDLES.forEach(function(p,pi){
+  var g=ctx.createRadialGradient(p.x,p.y-p.ry*0.4,2,p.x,p.y,p.rx);
+  g.addColorStop(0,"rgba(74,116,152,.62)");
+  g.addColorStop(0.7,"rgba(38,66,94,.5)");
+  g.addColorStop(1,"rgba(24,44,66,.12)");
+  ctx.save();ctx.translate(p.x,p.y);ctx.scale(1,p.ry/p.rx);ctx.translate(-p.x,-p.y);
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,p.rx,0,6.29);ctx.fill();ctx.restore();
+  ctx.strokeStyle="rgba(180,215,242,.34)";ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.ellipse(p.x,p.y,p.rx,p.ry,0,Math.PI*1.08,Math.PI*1.72);ctx.stroke();
+  // ambulance strobe reflection shimmer
+  if(ap>0.02){
+   for(var si=0;si<6;si++){
+    var sx=p.x-p.rx*0.72+hash(pi*17+si*3)*p.rx*1.44;
+    var shimmer=0.5+0.5*Math.sin(animT*9+si*2.3+pi);
+    ctx.strokeStyle="rgba("+st.rgb+","+(0.34*st.inten*ap*shimmer)+")";
+    ctx.lineWidth=2+hash(si+pi)*2.4;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(sx,p.y-p.ry*0.55);ctx.lineTo(sx+Math.sin(animT*7+si)*2.4,p.y+p.ry*0.72);ctx.stroke();
+   }
+  }
+  // rain ripples
+  for(var k=0;k<3;k++){
+   var ph=(animT*0.55+hash(pi*23+k*7))%1;
+   var rx2=p.rx*(0.12+ph*0.72),ry2=p.ry*(0.14+ph*0.72);
+   var cx=p.x+(hash(pi*31+k)-0.5)*p.rx*0.7;
+   ctx.strokeStyle="rgba(195,225,248,"+((1-ph)*0.4)+")";ctx.lineWidth=1.2;
+   ctx.beginPath();ctx.ellipse(cx,p.y,rx2,ry2,0,0,6.29);ctx.stroke();
+  }
+ });
+}
+function drawFlare(f,fi){
+ var fl=REDUCED?0.9:0.78+Math.sin(animT*13+fi*2.1)*0.22;
+ glowDot(f.x,f.y,54*f.s*fl,"255,110,36",0.62);
+ glowDot(f.x,f.y,20*f.s*fl,"255,170,70",0.8);
+ ellipse(f.x,f.y+9*f.s,34*f.s*fl,4.6*f.s,"rgba(255,110,40,.3)");
+ // reflection streak on wet road
+ var rg=vgrad(f.y,f.y+44*f.s,[[0,"rgba(255,130,50,.34)"],[1,"rgba(255,130,50,0)"]]);
+ poly([[f.x-3.4*f.s,f.y],[f.x+3.4*f.s,f.y],[f.x+7*f.s,f.y+44*f.s],[f.x-7*f.s,f.y+44*f.s]],rg);
+ // flare body + flame
+ ctx.save();ctx.translate(f.x,f.y);ctx.scale(f.s,f.s);ctx.rotate(0.5);
+ ctx.fillStyle="#8e2f1d";rr(-3,-4,20,6.4,3);ctx.fill();
+ ctx.fillStyle="#c94a28";rr(-3,-4,9,6.4,3);ctx.fill();
+ ctx.restore();
+ ctx.fillStyle="#ffe2ae";
+ ctx.beginPath();ctx.ellipse(f.x,f.y-3.4*f.s,3.2*f.s,5.4*f.s*fl,0,0,6.29);ctx.fill();
+ ctx.fillStyle="#fff6e0";
+ ctx.beginPath();ctx.ellipse(f.x,f.y-2*f.s,1.6*f.s,2.8*f.s*fl,0,0,6.29);ctx.fill();
+ steamPuffs(f.x,f.y-6*f.s,f.s*0.55,fi*13+4,"214,168,140",0.13);
+}
+function drawCone(x,y,s,tipped){
+ ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+ ellipse(0,2,17,4.4,"rgba(0,0,0,.45)");
+ ellipse(0,6,13,3,"rgba(230,110,50,.2)");
+ if(tipped)ctx.rotate(1.42);
+ poly([[-13,0],[13,0],[10,-5],[-10,-5]],"#a64a24");
+ var cg=vgrad(-42,0,[[0,"#e87c3c"],[1,"#b4531f"]]);
+ poly([[-10,-4],[10,-4],[3.4,-42],[-3.4,-42]],cg);
+ poly([[-7.4,-19],[7.4,-19],[5.6,-29],[-5.6,-29]],"#e9eef2");
+ poly([[-3.4,-42],[0,-42],[0,-4],[-10,-4]],"rgba(255,255,255,.14)");
+ ctx.restore();
+}
+/* ---------- vehicles (three-quarter, shaded) ---------- */
+function wheel(x,y,r,angle){
+ ctx.fillStyle="#0c1118";ctx.beginPath();ctx.arc(x,y,r,0,6.29);ctx.fill();
+ ctx.strokeStyle="rgba(160,190,215,.28)";ctx.lineWidth=r*0.1;
+ ctx.beginPath();ctx.arc(x,y,r*0.86,Math.PI*1.05,Math.PI*1.65);ctx.stroke();
+ ctx.fillStyle="#77879a";ctx.beginPath();ctx.arc(x,y,r*0.52,0,6.29);ctx.fill();
+ ctx.fillStyle="#39485a";ctx.beginPath();ctx.arc(x,y,r*0.2,0,6.29);ctx.fill();
+ ctx.strokeStyle="#aebfcf";ctx.lineWidth=r*0.13;ctx.lineCap="round";
+ for(var i=0;i<3;i++){
+  var a=(angle||0)+i*2.09;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*r*0.46,y+Math.sin(a)*r*0.46);ctx.stroke();
+ }
+}
+function drawCar(x,y,s,color,angle,hazard,flip,opts){
+ opts=opts||{};
+ ctx.save();ctx.translate(x,y);ctx.scale((flip?-1:1)*s,s);ctx.rotate(angle||0);
+ // contact shadow + wet reflection smear
+ ellipse(0,7,112,13,"rgba(0,0,0,.52)");
+ ellipse(0,15,98,9,"rgba(10,18,28,.4)");
+ ctx.fillStyle="rgba(150,190,225,.07)";rr(-92,8,184,13,6);ctx.fill();
+ if(opts.beam){
+  var bg=ctx.createLinearGradient(100,-26,300,26);
+  bg.addColorStop(0,"rgba(255,240,196,.3)");bg.addColorStop(1,"rgba(255,240,196,0)");
+  poly([[98,-34],[306,2],[306,54],[98,-12]],bg);
+  ellipse(212,34,96,11,"rgba(255,238,190,.12)");
+ }
+ // far-side wheels (depth)
+ wheel(-56,-7,17,0.4);wheel(58,-7,17,1.1);
+ ctx.fillStyle="rgba(0,0,0,.45)";rr(-78,-26,156,24,8);ctx.fill();
+ // body side with vertical shading
+ var bodyG=vgrad(-72,2,[[0,shade(color,52)],[0.42,color],[0.82,shade(color,-34)],[1,shade(color,-58)]]);
+ ctx.beginPath();
+ ctx.moveTo(-102,-14);
+ ctx.quadraticCurveTo(-104,-38,-88,-42);
+ ctx.lineTo(-64,-46);ctx.lineTo(38,-48);
+ ctx.quadraticCurveTo(84,-46,100,-34);
+ ctx.quadraticCurveTo(108,-26,104,-13);
+ ctx.lineTo(84,-9);
+ ctx.arc(62,-8,23,0,Math.PI,true);
+ ctx.lineTo(-40,-9);
+ ctx.arc(-62,-8,23,0,Math.PI,true);
+ ctx.closePath();ctx.fillStyle=bodyG;ctx.fill();
+ // top surfaces (hood + trunk decks catching sky light)
+ poly([[38,-48],[86,-44],[100,-34],[44,-40]],shade(color,66));
+ poly([[-88,-42],[-64,-46],[-58,-40],[-84,-37]],shade(color,58));
+ // cabin: side glass, windshield face, roof top
+ var glassG=vgrad(-76,-44,[[0,"#b9d9ea"],[0.5,"#5d84a0"],[1,"#2c4a61"]]);
+ poly([[-56,-45],[-34,-72],[30,-72],[52,-45]],glassG);
+ poly([[30,-72],[52,-45],[64,-48],[44,-74]],vgrad(-74,-45,[[0,"#cfe6f4"],[1,"#476b84"]]));
+ poly([[-34,-72],[30,-72],[44,-74],[-20,-75]],shade(color,74));
+ ctx.strokeStyle=shade(color,-20);ctx.lineWidth=3.4;
+ ctx.beginPath();ctx.moveTo(-2,-72);ctx.lineTo(-2,-45);ctx.stroke();
+ ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=1.3;
+ ctx.beginPath();ctx.moveTo(14,-62);ctx.lineTo(30,-70);ctx.moveTo(14,-62);ctx.lineTo(34,-52);
+ ctx.moveTo(14,-62);ctx.lineTo(2,-52);ctx.moveTo(-30,-58);ctx.lineTo(-16,-68);ctx.stroke();
+ // door seams, handle, trim, mirror
+ ctx.strokeStyle="rgba(6,12,20,.42)";ctx.lineWidth=1.8;
+ rr(-52,-42,46,32,4);ctx.stroke();rr(2,-42,44,32,4);ctx.stroke();
+ ctx.fillStyle="rgba(10,18,28,.55)";rr(-18,-36,13,3.6,2);ctx.fill();rr(32,-36,13,3.6,2);ctx.fill();
+ ctx.fillStyle="rgba(235,244,250,.34)";rr(-96,-22,196,4.4,2);ctx.fill();
+ ctx.fillStyle=shade(color,-16);rr(48,-52,13,9,3);ctx.fill();
+ // crumpled nose + bumper face
+ poly([[86,-36],[104,-30],[102,-14],[84,-16],[92,-25]],shade(color,-46));
+ ctx.strokeStyle="rgba(0,0,0,.4)";ctx.lineWidth=1.6;
+ ctx.beginPath();ctx.moveTo(88,-34);ctx.lineTo(96,-24);ctx.lineTo(88,-17);ctx.stroke();
+ poly([[100,-16],[110,-12],[109,-4],[100,-6]],"#232f3c");
+ poly([[-102,-16],[-111,-12],[-110,-4],[-101,-6]],"#232f3c");
+ // lights
+ ctx.fillStyle="#f4ecd2";rr(92,-33,13,9,3);ctx.fill();
+ ctx.fillStyle="#c22333";rr(-104,-34,8,10,2.4);ctx.fill();
+ if(opts.beam)glowDot(100,-28,30,"255,240,196",0.75);
+ glowDot(-102,-29,17,"255,55,70",0.4);
+ ellipse(-100,10,17,3.4,"rgba(255,55,70,.28)");
+ if(hazard&&Math.sin(animT*6.4+x)>0){
+  glowDot(98,-27,34,"255,170,40",0.72);glowDot(-100,-28,26,"255,170,40",0.6);
+  ctx.fillStyle="#ffb52e";rr(93,-32,11,8,2.4);ctx.fill();rr(-104,-33,7,8,2);ctx.fill();
+  ellipse(96,11,20,3.6,"rgba(255,170,40,.3)");
+ }
+ // near wheels
+ wheel(-62,-6,20,0.2);wheel(62,-6,20,opts.bent?0.9:0.55);
+ if(opts.bent){
+  ctx.strokeStyle="rgba(0,0,0,.5)";ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(62,-6,23,2.6,3.6);ctx.stroke();
+ }
+ ctx.restore();
+ if(opts.steam)steamPuffs(x+(flip?-1:1)*76*s,y-44*s,s,opts.steam,"196,212,226",0.2);
+}
+function drawAmbulance(){
+ var target=G.amb.state==="scene"?0:380;
+ G.amb.x+=(target-G.amb.x)*0.055;
+ var moving=Math.abs(target-G.amb.x)>4;
+ var bounce=moving?Math.sin(animT*16)*1.6:Math.sin(animT*2.1)*0.5;
+ var x=700+G.amb.x,y=468+bounce;
+ if(G.amb.state!=="scene"&&G.amb.x>315){
+  // empty bay + approaching glow when nearly back
+  ctx.save();
+  poly([[716,338],[936,338],[958,470],[700,470]],"rgba(90,140,185,.05)");
+  ctx.setLineDash([8,7]);ctx.strokeStyle="rgba(130,180,220,.55)";ctx.lineWidth=2.2;
+  ctx.beginPath();ctx.moveTo(716,338);ctx.lineTo(936,338);ctx.lineTo(958,470);ctx.lineTo(700,470);ctx.closePath();ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle="rgba(190,220,244,.9)";ctx.font="600 17px Barlow";ctx.textAlign="center";
+  ctx.fillText("AMBULANCE OUT",828,392);
+  ctx.font="600 16px 'IBM Plex Mono'";ctx.fillText("ETA "+Math.ceil(Math.max(0,G.amb.eta))+"s",828,418);
+  ctx.restore();
+  if(G.amb.eta<5){
+   var st0=strobe(),grow=1-G.amb.eta/5;
+   glowDot(918,318,44+grow*74,st0.rgb,0.24+grow*0.4);
+   glowDot(918,318,20+grow*30,"255,240,200",0.4+grow*0.4);
+  }
+  return;
+ }
+ var st=strobe();
+ ctx.save();ctx.translate(x,y);
+ // shadow + wet reflection
+ ellipse(118,8,132,15,"rgba(0,0,0,.55)");
+ ctx.fillStyle="rgba(220,235,248,.08)";rr(2,10,232,15,7);ctx.fill();
+ ctx.fillStyle="rgba(217,35,50,.14)";rr(8,16,190,6,3);ctx.fill();
+ // headlight cone
+ var hg=ctx.createLinearGradient(232,-34,380,40);
+ hg.addColorStop(0,"rgba(255,242,198,.36)");hg.addColorStop(1,"rgba(255,242,198,0)");
+ poly([[230,-44],[384,4],[384,60],[230,-12]],hg);
+ ellipse(300,40,86,11,"rgba(255,240,196,.13)");
+ // rear face (left, three-quarter)
+ var rearG=vgrad(-150,0,[[0,"#f2f6fa"],[0.6,"#d9e3ec"],[1,"#aebfcc"]]);
+ poly([[6,-132],[54,-148],[54,-14],[6,-2]],rearG);
+ // rear doors + windows + cross + tail lights
+ ctx.strokeStyle="#93a8ba";ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(30,-140);ctx.lineTo(30,-8);ctx.stroke();
+ poly([[11,-126],[26,-130],[26,-102],[11,-99]],"#22384c");
+ poly([[34,-132],[49,-135],[49,-106],[34,-103]],"#22384c");
+ poly([[13,-124],[21,-126],[21,-104],[13,-102]],"rgba(255,214,150,.55)");
+ ctx.fillStyle="#d92332";
+ ctx.fillRect(21,-92,17,6.4);ctx.fillRect(26.4,-97.4,6.4,17);
+ ctx.fillStyle="#ff3344";rr(7,-58,6,30,3);ctx.fill();rr(47,-62,6,30,3);ctx.fill();
+ glowDot(10,-44,20,"255,50,65",0.5);glowDot(50,-47,20,"255,50,65",0.5);
+ ctx.fillStyle="#2a3948";rr(2,-16,56,13,4);ctx.fill();
+ ctx.fillStyle="#e8eef4";rr(19,-35,22,11,2);ctx.fill();
+ // top face
+ poly([[6,-132],[54,-148],[196,-148],[148,-132]],"#f7fafc");
+ poly([[148,-132],[196,-148],[226,-104],[182,-96]],"#e2ebf2");
+ // side face of box
+ var sideG=vgrad(-148,0,[[0,"#f6f9fb"],[0.55,"#e3ecf2"],[1,"#b4c4d2"]]);
+ ctx.fillStyle=sideG;rr(54,-148,142,134,7);ctx.fill();
+ ctx.fillStyle="#d92332";ctx.fillRect(54,-78,142,23);
+ ctx.fillStyle="#fff";ctx.font="700 22px 'Barlow Condensed'";ctx.textAlign="center";
+ ctx.fillText("AMBULANCE",125,-60);
+ // side window, compartment doors, emblem
+ ctx.fillStyle="#22384c";rr(66,-136,40,30,5);ctx.fill();
+ ctx.fillStyle="rgba(255,214,150,.5)";rr(70,-133,15,24,3);ctx.fill();
+ ctx.strokeStyle="#a7baca";ctx.lineWidth=2;
+ rr(116,-136,34,44,4);ctx.stroke();rr(156,-136,32,44,4);ctx.stroke();
+ ctx.fillStyle="#d92332";ctx.fillRect(161,-124,22,7);ctx.fillRect(168.5,-131.5,7,22);
+ ctx.fillStyle="rgba(40,60,80,.5)";rr(120,-100,26,4,2);ctx.fill();
+ // stretcher pips
+ for(var i=0;i<2;i++){
+  ctx.fillStyle=i<G.amb.loaded.length?"#ffb52e":"rgba(30,50,70,.22)";
+  rr(74+i*56,-42,44,15,7);ctx.fill();
+  if(i<G.amb.loaded.length)glowDot(96+i*56,-34,24,"255,181,46",0.4);
+ }
+ ctx.fillStyle="#54697e";ctx.font="600 10px Barlow";ctx.fillText("STRETCHERS",125,-47);
+ ctx.fillStyle="rgba(20,34,48,.35)";ctx.fillRect(54,-20,142,6);
+ // cab (side + windshield face)
+ var cabG=vgrad(-104,0,[[0,"#f2f7fa"],[1,"#b9c9d6"]]);
+ ctx.beginPath();
+ ctx.moveTo(196,-100);ctx.lineTo(214,-100);ctx.lineTo(234,-58);ctx.lineTo(236,-14);ctx.lineTo(196,-14);
+ ctx.closePath();ctx.fillStyle=cabG;ctx.fill();
+ poly([[196,-100],[214,-100],[226,-70],[196,-70]],"#22384c");
+ poly([[200,-97],[209,-97],[217,-73],[200,-73]],"rgba(170,216,244,.55)");
+ ctx.fillStyle="#d92332";ctx.fillRect(196,-78,38,23);
+ ctx.strokeStyle="#93a8ba";ctx.lineWidth=2;rr(199,-66,32,48,4);ctx.stroke();
+ ctx.fillStyle="rgba(10,18,28,.55)";rr(219,-58,10,3.6,2);ctx.fill();
+ ctx.fillStyle="#ffe9a8";rr(226,-48,11,14,3);ctx.fill();
+ glowDot(232,-41,26,"255,240,196",0.8);
+ ctx.fillStyle="#2a3948";rr(222,-20,17,12,4);ctx.fill();
+ ctx.fillStyle="#22384c";rr(188,-92,9,14,3);ctx.fill();
+ // wheels + arches
+ ctx.fillStyle="rgba(10,17,26,.85)";
+ ctx.beginPath();ctx.arc(92,-8,25,Math.PI,0);ctx.fill();
+ ctx.beginPath();ctx.arc(206,-8,25,Math.PI,0);ctx.fill();
+ var wa=moving?animT*9:0.4;
+ wheel(92,-7,21,wa);wheel(206,-7,21,wa+0.7);
+ // light bar + strobes
+ ctx.fillStyle="#1a242f";rr(66,-164,118,14,6);ctx.fill();
+ var redOn=st.side===0,blueOn=st.side===1;
+ ctx.fillStyle=redOn?"#ff2233":"#6e1420";rr(70,-161,54,9,4);ctx.fill();
+ ctx.fillStyle=blueOn?"#2e7bff":"#173a6e";rr(126,-161,54,9,4);ctx.fill();
+ var lx=redOn?97:153;
+ glowDot(lx,-156,86+st.inten*66,st.rgb,0.34+st.inten*0.42);
+ glowDot(lx,-156,30,st.rgb,0.65*st.inten+0.15);
+ ctx.fillStyle="rgba(255,255,255,"+(0.5*st.inten)+")";
+ rr(redOn?76:132,-160,20,4,2);ctx.fill();
+ // rim light down the side facing the strobe
+ ctx.fillStyle="rgba("+st.rgb+","+(0.14*st.inten)+")";
+ ctx.fillRect(54,-148,142,134);
+ ctx.restore();
+}
+/* ---------- people (dimensional painted figures) ---------- */
+function actionProgress(){
+ if(!G.action||!G.action.started)return 0;
+ return clamp(G.action.t/G.action.dur,0,1);
+}
+/* Painted figures: real proportions (~7.5 heads), tapered shaded limbs,
+   three-quarter faces, clothing with folds, poses by condition.
+   Light comes from above / the ambulance side, matching the scene. */
+function hairCol(p){
+ var base=p.hair||"#2c1e14";
+ if(p.age>62)return "#a9aeb4";
+ if(p.age>52)return shade(base,46);
+ return base;
+}
+function seg(x1,y1,x2,y2,w1,w2,col,hi){
+ var dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1,px=-dy/len,py=dx/len;
+ ctx.fillStyle=col;ctx.beginPath();
+ ctx.moveTo(x1+px*w1/2,y1+py*w1/2);ctx.lineTo(x2+px*w2/2,y2+py*w2/2);
+ ctx.lineTo(x2-px*w2/2,y2-py*w2/2);ctx.lineTo(x1-px*w1/2,y1-py*w1/2);
+ ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.arc(x1,y1,w1/2,0,6.29);ctx.arc(x2,y2,w2/2,0,6.29);ctx.fill();
+ var sgn=py>0.05?-1:(py<-0.05?1:(px>0?1:-1)); // offset toward the light (up)
+ var ox=px*sgn,oy=py*sgn;
+ ctx.lineCap="round";
+ ctx.strokeStyle="rgba(255,255,255,"+(hi===undefined?0.13:hi)+")";
+ ctx.lineWidth=Math.max(1.1,w2*0.36);
+ ctx.beginPath();
+ ctx.moveTo(x1+dx*0.14+ox*w1*0.2,y1+dy*0.14+oy*w1*0.2);
+ ctx.lineTo(x1+dx*0.86+ox*w2*0.2,y1+dy*0.86+oy*w2*0.2);ctx.stroke();
+ ctx.strokeStyle="rgba(4,8,14,.22)";ctx.lineWidth=Math.max(1,w2*0.3);
+ ctx.beginPath();
+ ctx.moveTo(x1+dx*0.12-ox*w1*0.24,y1+dy*0.12-oy*w1*0.24);
+ ctx.lineTo(x1+dx*0.88-ox*w2*0.24,y1+dy*0.88-oy*w2*0.24);ctx.stroke();
+}
+function ik(sx,sy,tx,ty,l1,l2,bend){
+ var dx=tx-sx,dy=ty-sy,d=Math.hypot(dx,dy)||0.001;
+ var maxD=(l1+l2)*0.985;
+ if(d>maxD){tx=sx+dx/d*maxD;ty=sy+dy/d*maxD;dx=tx-sx;dy=ty-sy;d=maxD}
+ var a=(l1*l1-l2*l2+d*d)/(2*d),h=Math.sqrt(Math.max(0,l1*l1-a*a));
+ var ux=dx/d,uy=dy/d;
+ return {ex:sx+ux*a-uy*h*bend,ey:sy+uy*a+ux*h*bend,tx:tx,ty:ty};
+}
+function drawHand(x,y,ang,skin,glove,sc){
+ sc=sc||1;
+ ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.scale(sc,sc);
+ var col=glove?"#3f8fd2":skin;
+ ctx.fillStyle=col;
+ ctx.beginPath();ctx.ellipse(0,0,5.2,4.1,0,0,6.29);ctx.fill();
+ ctx.strokeStyle=col;ctx.lineCap="round";
+ [[3.4,-2.6,8.6,-3.4],[4,-0.9,9.4,-1.1],[4,0.9,9,1.2],[3.4,2.6,7.8,3.6]].forEach(function(f){
+  ctx.lineWidth=2.15;ctx.beginPath();ctx.moveTo(f[0],f[1]);
+  ctx.quadraticCurveTo((f[0]+f[2])/2,(f[1]+f[3])/2-0.4,f[2],f[3]);ctx.stroke();
+ });
+ ctx.lineWidth=2.3;ctx.beginPath();ctx.moveTo(0.5,3.6);
+ ctx.quadraticCurveTo(3.6,5.4,6.2,4.4);ctx.stroke(); // thumb
+ ctx.fillStyle="rgba(255,255,255,.2)";
+ ctx.beginPath();ctx.ellipse(-1.4,-1.6,3,1.9,-0.5,0,6.29);ctx.fill();
+ ctx.restore();
+}
+function drawShoe(x,y,ang,col,boot,sc,squashX){
+ ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.scale((sc||1)*(squashX||1),sc||1);
+ var g=vgrad(-9,3,[[0,shade(col,34)],[1,shade(col,-26)]]);
+ ctx.fillStyle=g;ctx.beginPath();
+ ctx.moveTo(-6,1);ctx.lineTo(-6,-(boot?9:6.4));
+ ctx.quadraticCurveTo(-1,-(boot?9.6:7.4),2.4,-5.4);
+ ctx.quadraticCurveTo(8.6,-4.4,11.4,-1.8);
+ ctx.quadraticCurveTo(12.6,0.4,10.6,1.4);ctx.lineTo(-6,1.4);ctx.closePath();ctx.fill();
+ ctx.fillStyle="rgba(8,12,18,.85)";rr(-6.6,0.8,18.6,2.8,1.3);ctx.fill();
+ ctx.fillStyle="rgba(235,244,250,.28)";rr(4.4,-4.6,6.4,2,1);ctx.fill();
+ if(!boot){ctx.strokeStyle="rgba(240,246,250,.55)";ctx.lineWidth=1.1;
+  ctx.beginPath();ctx.moveTo(-1,-6.2);ctx.lineTo(3,-4.6);ctx.moveTo(0.6,-7);ctx.lineTo(4.4,-5.2);ctx.stroke()}
+ ctx.restore();
+}
+function foldLines(pts,col,alpha){
+ ctx.strokeStyle=col;ctx.globalAlpha=alpha;ctx.lineWidth=1.5;ctx.lineCap="round";
+ pts.forEach(function(f){
+  ctx.beginPath();ctx.moveTo(f[0],f[1]);
+  ctx.quadraticCurveTo(f[2],f[3],f[4],f[5]);ctx.stroke();
+ });
+ ctx.globalAlpha=1;
+}
+function skinGrad(x,y,r,p,pale,blue){
+ var g=ctx.createRadialGradient(x-r*0.4,y-r*0.5,r*0.15,x,y,r*1.25);
+ g.addColorStop(0,shade(p.skin,30));g.addColorStop(0.55,p.skin);
+ g.addColorStop(1,shade(p.skin,-38));
+ return g;
+}
+/* ================= heads: real facial structure =================
+   Local space: head centre 0,0, crown y=-14.2, chin y=+14.2, eyes on the
+   mid-head line, nose bottom ~1/3 eyes->chin, mouth ~1/3 nose->chin,
+   ears between brow and nose-bottom lines. Views: profile (facing +x),
+   threequarter, front, back. Painted planes, light from front-top. */
+function faceVar(p){
+ var ph=(p.phase||0)*1.0;
+ var h1=hash(ph*13.7+2.3),h2=hash(ph*7.9+5.1),h3=hash(ph*3.3+9.7);
+ return {
+  nose:0.9+h1*0.26,                       // nose projection
+  jaw:0.92+h2*0.2+(p.beard?0.07:0),       // jaw/chin strength
+  brow:0.85+h3*0.45,                      // brow thickness
+  lip:0.85+h2*0.35,                       // lip fullness
+  fw:0.94+((p.build||1)-0.86)*0.3,        // face width from build
+  iris:["#4a2f1d","#33241a","#2e4a5e","#3d5a3a","#5a4632"][Math.floor(h3*5)%5],
+  ageF:clamp(((p.age||35)-38)/34,0,1)     // age-line strength
+ };
+}
+function headPath(view,v){
+ var fw=v.fw;
+ ctx.beginPath();
+ if(view==="profile"){
+  var nt=11.5*v.nose,chinX=8.7*v.jaw;
+  ctx.moveTo(-6.2,-12.6);
+  ctx.quadraticCurveTo(-1,-14.7,3.8,-13.9);            // crown
+  ctx.quadraticCurveTo(7.4,-12.8,8.3,-9.6);            // forehead
+  ctx.quadraticCurveTo(8.7,-6.8,8.5,-4.6);
+  ctx.quadraticCurveTo(9.0,-3.4,8.4,-2.3);             // brow ridge -> glabella
+  ctx.quadraticCurveTo(9.1,-0.5,10.3,1.7);             // nose bridge
+  ctx.quadraticCurveTo(nt,3.0,nt-0.4,4.1);             // nose tip
+  ctx.quadraticCurveTo(10.3,5.2,9.1,5.3);              // under nose
+  ctx.quadraticCurveTo(8.7,6.2,8.9,7.0);               // philtrum
+  ctx.quadraticCurveTo(9.6,7.7,9.1,8.4);               // upper lip
+  ctx.quadraticCurveTo(9.6,9.3,8.9,10.1);              // lower lip
+  ctx.quadraticCurveTo(8.3,11.0,chinX,12.3);           // chin crease -> chin
+  ctx.quadraticCurveTo(chinX-0.2,13.9,6.0,14.4);
+  ctx.quadraticCurveTo(2.4,14.9,-1.6,13.9);            // under jaw
+  ctx.quadraticCurveTo(-5.4*fw,12.8,-7.1*fw,9.6);      // jaw angle
+  ctx.quadraticCurveTo(-9.3*fw,5.5,-10.3*fw,0.5);      // back jaw
+  ctx.quadraticCurveTo(-11.1*fw,-5.5,-9.5*fw,-10.0);   // occiput
+  ctx.quadraticCurveTo(-8.3,-12.4,-6.2,-12.6);
+ }else if(view==="threequarter"){
+  var nt2=11.4*v.nose;
+  ctx.moveTo(-7.4,-11.8);
+  ctx.quadraticCurveTo(-3,-14.5,2.6,-14.0);
+  ctx.quadraticCurveTo(7.9,-13.2,9.4,-9.8);
+  ctx.quadraticCurveTo(10.0,-6.5,9.6,-4.4);
+  ctx.quadraticCurveTo(9.9,-3.2,9.3,-2.2);
+  ctx.quadraticCurveTo(10.0,-0.4,11.0,1.8);
+  ctx.quadraticCurveTo(nt2,3.2,10.6,4.4);
+  ctx.quadraticCurveTo(9.6,5.4,8.6,5.6);
+  ctx.quadraticCurveTo(8.4,6.6,8.7,7.5);
+  ctx.quadraticCurveTo(8.9,8.7,8.2,9.9);
+  ctx.quadraticCurveTo(7.9,11.5,7.5*v.jaw,12.7);
+  ctx.quadraticCurveTo(6.7,14.3,3.7,14.6);
+  ctx.quadraticCurveTo(-0.6,14.9,-4.3*fw,13.6);
+  ctx.quadraticCurveTo(-7.9*fw,12.2,-9.4*fw,8.8);
+  ctx.quadraticCurveTo(-10.7*fw,4.5,-10.8*fw,-1.0);
+  ctx.quadraticCurveTo(-10.8*fw,-7.0,-9.3*fw,-10.4);
+  ctx.quadraticCurveTo(-8.7,-11.6,-7.4,-11.8);
+ }else{ // front / back: symmetric skull, jaw tapers to the chin
+  var w=10.5*fw,jw=(view==="back"?8.6:7.6)*fw*v.jaw;
+  ctx.moveTo(-6.4,-12.2);
+  ctx.quadraticCurveTo(-2.5,-14.6,0,-14.6);
+  ctx.quadraticCurveTo(2.5,-14.6,6.4,-12.2);
+  ctx.quadraticCurveTo(w-0.6,-10.6,w,-6.2);
+  ctx.quadraticCurveTo(w+0.3,-1.0,w-0.8,4.4);
+  if(view==="back"){
+   ctx.quadraticCurveTo(w-1.6,9.0,5.2,11.6);
+   ctx.quadraticCurveTo(2.6,12.6,0,12.6);
+   ctx.quadraticCurveTo(-2.6,12.6,-5.2,11.6);
+   ctx.quadraticCurveTo(-(w-1.6),9.0,-(w-0.8),4.4);
+  }else{
+   ctx.quadraticCurveTo(jw+1.2,9.6,6.2*v.jaw,12.7);
+   ctx.quadraticCurveTo(3.8*v.jaw,14.6,0,14.7);
+   ctx.quadraticCurveTo(-3.8*v.jaw,14.6,-6.2*v.jaw,12.7);
+   ctx.quadraticCurveTo(-(jw+1.2),9.6,-(w-0.8),4.4);
+  }
+  ctx.quadraticCurveTo(-(w+0.3),-1.0,-w,-6.2);
+  ctx.quadraticCurveTo(-(w-0.6),-10.6,-6.4,-12.2);
+ }
+ ctx.closePath();
+}
+function drawEye(cx,cy,w,open,gx,gy,v){
+ var h=w*0.5;
+ ctx.fillStyle="rgba(88,52,34,.20)"; // socket shadow
+ ctx.beginPath();ctx.ellipse(cx,cy-0.5,w*0.66,h*1.05,0,0,6.29);ctx.fill();
+ if(open<0.22){ // closed: lash line + lid crease
+  ctx.strokeStyle="rgba(30,20,16,.92)";ctx.lineWidth=1.7;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(cx-w/2,cy-0.3);
+  ctx.quadraticCurveTo(cx,cy+1.5,cx+w/2,cy-0.3);ctx.stroke();
+  ctx.strokeStyle="rgba(88,52,34,.4)";ctx.lineWidth=1.05;
+  ctx.beginPath();ctx.moveTo(cx-w*0.42,cy-2.0);
+  ctx.quadraticCurveTo(cx,cy-0.9,cx+w*0.42,cy-2.0);ctx.stroke();
+  return;
+ }
+ function almond(){
+  ctx.beginPath();
+  ctx.moveTo(cx-w/2,cy);
+  ctx.quadraticCurveTo(cx,cy-h*open-0.5,cx+w/2,cy);
+  ctx.quadraticCurveTo(cx,cy+h*0.74,cx-w/2,cy);
+  ctx.closePath();
+ }
+ almond();ctx.fillStyle="#e2ddd0";ctx.fill();
+ ctx.save();almond();ctx.clip();
+ var ix=cx+gx,iy=cy+gy,ir=w*0.31;
+ ctx.fillStyle=v.iris;ctx.beginPath();ctx.arc(ix,iy,ir,0,6.29);ctx.fill();
+ ctx.fillStyle="#120d0a";ctx.beginPath();ctx.arc(ix,iy,ir*0.48,0,6.29);ctx.fill();
+ ctx.fillStyle="rgba(255,255,255,.9)";
+ ctx.beginPath();ctx.arc(ix-ir*0.34,iy-ir*0.38,ir*0.2,0,6.29);ctx.fill();
+ ctx.fillStyle="rgba(70,44,30,.35)"; // upper-lid shadow on the eyeball
+ ctx.fillRect(cx-w/2,cy-h*open-0.6,w,h*0.42);
+ ctx.restore();
+ ctx.strokeStyle="rgba(28,19,15,.94)";ctx.lineWidth=1.75;ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(cx-w/2,cy);
+ ctx.quadraticCurveTo(cx,cy-h*open-0.5,cx+w/2,cy);ctx.stroke();
+ ctx.strokeStyle="rgba(88,52,34,.45)";ctx.lineWidth=1.0;
+ ctx.beginPath();ctx.moveTo(cx-w*0.4,cy+h*0.52);
+ ctx.quadraticCurveTo(cx,cy+h*0.86,cx+w*0.4,cy+h*0.52);ctx.stroke();
+ if(v.ageF>0.25){ // eye bag
+  ctx.strokeStyle="rgba(88,52,34,"+(0.3*v.ageF)+")";ctx.lineWidth=1.0;
+  ctx.beginPath();ctx.moveTo(cx-w*0.38,cy+h*0.95);
+  ctx.quadraticCurveTo(cx,cy+h*1.3,cx+w*0.38,cy+h*0.95);ctx.stroke();
+ }
+}
+function drawBrow(x1,y1,x2,y2,v,col){
+ ctx.strokeStyle=col;ctx.lineCap="round";
+ ctx.lineWidth=2.15*v.brow;
+ ctx.beginPath();ctx.moveTo(x1,y1);
+ ctx.quadraticCurveTo((x1+x2)/2,(y1+y2)/2-0.9,x2,y2);ctx.stroke();
+ ctx.lineWidth=1.15*v.brow;ctx.globalAlpha=0.55;
+ ctx.beginPath();ctx.moveTo(x1,y1+0.9);
+ ctx.quadraticCurveTo((x1+x2)/2,(y1+y2)/2,x2,y2+0.8);ctx.stroke();
+ ctx.globalAlpha=1;
+}
+function drawLips(cx,y,w,o,v){
+ var lipD=o.blue>0.3?"#54648f":(o.pale>0.35?"#8f7168":"#9c4f47");
+ var lipL=o.blue>0.3?"#7283ab":(o.pale>0.35?"#a98a80":"#c07368");
+ if(o.mouth==="open"){
+  ctx.fillStyle=lipD;
+  ctx.beginPath();ctx.ellipse(cx,y+0.7,w*0.4,2.9*v.lip,0,0,6.29);ctx.fill();
+  ctx.fillStyle="#4d1e1b";
+  ctx.beginPath();ctx.ellipse(cx,y+0.7,w*0.33,2.35*v.lip,0,0,6.29);ctx.fill();
+  ctx.fillStyle="rgba(244,240,232,.95)"; // upper teeth
+  ctx.beginPath();ctx.ellipse(cx,y-0.7,w*0.3,1.15,0,0,Math.PI);ctx.fill();
+  ctx.fillStyle="rgba(160,74,74,.85)"; // tongue
+  ctx.beginPath();ctx.ellipse(cx,y+2.2,w*0.22,1.1,0,0,6.29);ctx.fill();
+  ctx.fillStyle=lipL;
+  ctx.beginPath();ctx.ellipse(cx,y+3.1*v.lip,w*0.3,0.95,0,0,Math.PI);ctx.fill();
+  return;
+ }
+ if(o.pain){ // clenched teeth, lips retracted
+  ctx.fillStyle="rgba(242,238,228,.96)";
+  rr(cx-w*0.42,y-1.5,w*0.84,3.3,1.5);ctx.fill();
+  ctx.strokeStyle="rgba(120,96,80,.55)";ctx.lineWidth=0.9;
+  for(var i=-1;i<=1;i++){ctx.beginPath();
+   ctx.moveTo(cx+i*w*0.21,y-1.3);ctx.lineTo(cx+i*w*0.21,y+1.6);ctx.stroke()}
+  ctx.strokeStyle=lipD;ctx.lineWidth=1.7;
+  rr(cx-w*0.46,y-1.9,w*0.92,4.1,1.9);ctx.stroke();
+  return;
+ }
+ // closed lips: upper lip with cupid's bow, fuller lower lip, mouth line
+ ctx.fillStyle=lipD;ctx.beginPath();
+ ctx.moveTo(cx-w/2,y);
+ ctx.quadraticCurveTo(cx-w*0.24,y-1.85*v.lip,cx-w*0.07,y-1.05*v.lip);
+ ctx.quadraticCurveTo(cx,y-0.55*v.lip,cx+w*0.07,y-1.05*v.lip);
+ ctx.quadraticCurveTo(cx+w*0.24,y-1.85*v.lip,cx+w/2,y);
+ ctx.quadraticCurveTo(cx,y+0.75,cx-w/2,y);
+ ctx.closePath();ctx.fill();
+ ctx.fillStyle=lipL;ctx.beginPath();
+ ctx.moveTo(cx-w*0.43,y+0.45);
+ ctx.quadraticCurveTo(cx,y+2.9*v.lip,cx+w*0.43,y+0.45);
+ ctx.quadraticCurveTo(cx,y+1.25,cx-w*0.43,y+0.45);
+ ctx.closePath();ctx.fill();
+ ctx.fillStyle="rgba(255,235,228,.4)";
+ ctx.beginPath();ctx.ellipse(cx,y+1.55*v.lip,w*0.2,0.62,0,0,6.29);ctx.fill();
+ ctx.strokeStyle="rgba(64,28,26,.85)";ctx.lineWidth=1.35;ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(cx-w/2,y);
+ ctx.quadraticCurveTo(cx,y+0.62,cx+w/2,y);ctx.stroke();
+ ctx.fillStyle="rgba(88,52,34,.28)"; // shadow under lower lip
+ ctx.beginPath();ctx.ellipse(cx,y+3.3*v.lip,w*0.3,0.8,0,0,6.29);ctx.fill();
+}
+function drawEar(x,y,s,p,flip){
+ ctx.save();ctx.translate(x,y);ctx.scale((flip?-1:1)*s,s);ctx.rotate(-0.1);
+ ctx.fillStyle=shade(p.skin,-13);
+ ctx.beginPath();
+ ctx.moveTo(0,-3.9);
+ ctx.quadraticCurveTo(2.3,-3.7,2.25,-0.6);
+ ctx.quadraticCurveTo(2.2,2.4,0.7,3.9);
+ ctx.quadraticCurveTo(-0.7,4.6,-1.6,3.4);
+ ctx.quadraticCurveTo(-2.3,0.8,-2.0,-1.8);
+ ctx.quadraticCurveTo(-1.7,-3.7,0,-3.9);
+ ctx.closePath();ctx.fill();
+ ctx.strokeStyle="rgba(84,50,32,.55)";ctx.lineWidth=1.05;ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(0.9,-2.7);
+ ctx.quadraticCurveTo(1.7,-0.6,0.9,1.7);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(-0.7,-0.7);
+ ctx.quadraticCurveTo(0.35,0.1,-0.4,1.15);ctx.stroke();
+ ctx.fillStyle="rgba(84,50,32,.4)";
+ ctx.beginPath();ctx.ellipse(-0.35,0.25,0.75,1.05,0.15,0,6.29);ctx.fill();
+ ctx.restore();
+}
+/* hair behind the head: long back mass, ponytail, bun */
+function hairBackMass(p,view){
+ var hc=hairCol(p),dark=shade(hc==="#a9aeb4"?"#8b9096":hc,-24);
+ ctx.fillStyle=hc;
+ if(p.hairStyle===0){ // long wet hair down the back / over the pillow
+  ctx.beginPath();
+  if(view==="front"||view==="back"){
+   ctx.moveTo(-10.6,-8);ctx.quadraticCurveTo(-12.4,6,-11.2,21);
+   ctx.quadraticCurveTo(-6,25.5,0,24.6);ctx.quadraticCurveTo(6,25.5,11.2,21);
+   ctx.quadraticCurveTo(12.4,6,10.6,-8);ctx.quadraticCurveTo(0,-15.6,-10.6,-8);
+  }else if(view==="threequarter"){
+   ctx.moveTo(-10.8,-8);ctx.quadraticCurveTo(-12.6,6,-11.4,21);
+   ctx.quadraticCurveTo(-5,25,2,23.6);ctx.quadraticCurveTo(9,22,10.4,15);
+   ctx.quadraticCurveTo(11.4,2,10.2,-8);ctx.quadraticCurveTo(0,-15.6,-10.8,-8);
+  }else{
+   ctx.moveTo(3.5,-14.2);ctx.quadraticCurveTo(-7,-15.2,-11,-9);
+   ctx.quadraticCurveTo(-13.4,2,-12.2,15);ctx.quadraticCurveTo(-11,23.5,-6.5,24.6);
+   ctx.quadraticCurveTo(-3.4,20,-4.2,9);ctx.quadraticCurveTo(-5,-2,-2.5,-8.5);
+   ctx.quadraticCurveTo(0,-12.4,3.5,-14.2);
+  }
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle=dark; // separated wet locks
+  for(var i=0;i<3;i++){
+   ctx.beginPath();
+   var lx=view==="profile"?-10.5+i*2.6:-8+i*7.5;
+   ctx.ellipse(lx,14,1.7,8.5,0.08,0,6.29);ctx.fill();
+  }
+ }else if(p.hairStyle===5){ // ponytail
+  ctx.beginPath();
+  if(view==="front"){
+   ctx.moveTo(8.6,-10.5);ctx.quadraticCurveTo(13.2,-2,12.2,13);
+   ctx.quadraticCurveTo(11.6,19.5,9.2,17.5);ctx.quadraticCurveTo(8.2,4,7.4,-6);
+   ctx.quadraticCurveTo(7.6,-9.6,8.6,-10.5);
+  }else if(view==="back"){
+   ctx.moveTo(-2.6,-11.5);ctx.quadraticCurveTo(-4.4,2,-3.4,17);
+   ctx.quadraticCurveTo(-1.8,22.5,0.6,21.5);ctx.quadraticCurveTo(3.4,8,2.8,-8);
+   ctx.quadraticCurveTo(1.6,-12,-2.6,-11.5);
+  }else{
+   ctx.moveTo(-8.2,-11.8);ctx.quadraticCurveTo(-13.4,-5,-13.2,8);
+   ctx.quadraticCurveTo(-13,17.5,-10.2,18.6);ctx.quadraticCurveTo(-8.4,7,-8,-3.5);
+   ctx.quadraticCurveTo(-7.8,-9,-8.2,-11.8);
+  }
+  ctx.closePath();ctx.fill();
+  ctx.strokeStyle="rgba(215,232,246,.3)";ctx.lineWidth=1.15;ctx.lineCap="round";
+  ctx.beginPath();
+  if(view==="front"){ctx.moveTo(10.6,-6);ctx.quadraticCurveTo(12,4,11,14)}
+  else if(view==="back"){ctx.moveTo(-1.4,-8);ctx.quadraticCurveTo(-2.2,4,-1.2,16)}
+  else{ctx.moveTo(-11.4,-6);ctx.quadraticCurveTo(-12.2,4,-11.2,14)}
+  ctx.stroke();
+ }else if(p.hairStyle===1){ // bun
+  var bx=view==="back"?0:(view==="front"?-7.6:-10.0),by=view==="back"?-12.4:-10.2;
+  ctx.beginPath();ctx.arc(bx,by,4.9,0,6.29);ctx.fill();
+  ctx.strokeStyle=dark;ctx.lineWidth=1.3;ctx.lineCap="round";
+  ctx.beginPath();ctx.arc(bx,by,3.4,0.5,3.6);ctx.stroke();
+  ctx.beginPath();ctx.arc(bx,by,1.9,2.2,5.4);ctx.stroke();
+  ctx.strokeStyle="rgba(215,232,246,.32)";ctx.lineWidth=1.1;
+  ctx.beginPath();ctx.arc(bx,by,4.1,3.6,5.2);ctx.stroke();
+ }
+}
+/* hair over the skull: cap following the cranium, natural hairline,
+   sideburns in front of the ears, wet strand direction. */
+function hairCap(p,view,v){
+ var hc=hairCol(p),dark=shade(hc==="#a9aeb4"?"#8b9096":hc,-26);
+ if(p.hairStyle===3){ // curly volume hugging the skull
+  ctx.fillStyle=hc;
+  var curls=[];
+  if(view==="profile"){
+   curls=[[-9.6,-6],[-10.4,-1],[-9.8,4.5],[-7.6,-10.6],[-3.6,-13.4],[0.8,-14.2],
+          [4.8,-13.2],[7.4,-10.8],[-6.4,-12.8],[2.6,-12.2]];
+  }else if(view==="back"){
+   curls=[[-9.8,-4],[-10.4,1.5],[-9.2,6.5],[-6.8,-10.4],[-2.8,-13.6],[1.8,-14],
+          [6,-12.4],[9.4,-8.6],[10.2,-2],[9.4,4.5],[6.4,8.6],[-5.8,8.8],[0,10.4]];
+  }else{
+   curls=[[-9.8,-5],[-10.4,0.5],[-9.4,5.5],[-7,-10.6],[-3,-13.6],[1.4,-14.2],
+          [5.6,-13],[8.8,-10.4],[10,-5.6],[9.8,-0.5],[-5.6,-12.6],[3.6,-12.4]];
+  }
+  curls.forEach(function(c,i){
+   ctx.beginPath();ctx.arc(c[0],c[1],2.9+((i*37)%3)*0.55,0,6.29);ctx.fill();
+  });
+  ctx.strokeStyle="rgba(215,232,246,.3)";ctx.lineWidth=1.05;ctx.lineCap="round";
+  curls.slice(0,7).forEach(function(c){
+   ctx.beginPath();ctx.arc(c[0],c[1],2.1,3.4,5.1);ctx.stroke();
+  });
+  return;
+ }
+ if(view==="back"){ // full back coverage to the nape
+  ctx.fillStyle=hc;if(p.hairStyle===4)ctx.globalAlpha=0.6;
+  ctx.beginPath();
+  ctx.moveTo(-10.9,-5.5);
+  ctx.quadraticCurveTo(-10.4,-13.4,-4,-15.1);
+  ctx.quadraticCurveTo(0,-15.7,4,-15.1);
+  ctx.quadraticCurveTo(10.4,-13.4,10.9,-5.5);
+  ctx.quadraticCurveTo(11,2.5,9.2,7.5);
+  if(p.hairStyle===0){ctx.quadraticCurveTo(7,13,3,12.2);
+   ctx.quadraticCurveTo(0,14.4,-3,12.2);ctx.quadraticCurveTo(-7,13,-9.2,7.5)}
+  else{ctx.quadraticCurveTo(6.5,11.4,2.8,10.6);
+   ctx.quadraticCurveTo(0,12.2,-2.8,10.6);ctx.quadraticCurveTo(-6.5,11.4,-9.2,7.5)}
+  ctx.quadraticCurveTo(-11,2.5,-10.9,-5.5);
+  ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+  // strands running down the back of the head
+  ctx.strokeStyle="rgba(8,6,5,.18)";ctx.lineWidth=1.15;ctx.lineCap="round";
+  ctx.beginPath();
+  [-6.5,-2.5,1.8,6].forEach(function(sx){
+   ctx.moveTo(sx,-12.5);ctx.quadraticCurveTo(sx*1.12,-4,sx*1.05,4.5);
+  });
+  ctx.stroke();
+  ctx.strokeStyle="rgba(215,232,246,.16)";ctx.lineWidth=1.05;
+  ctx.beginPath();
+  [-4.4,0.2,4.2].forEach(function(sx){
+   ctx.moveTo(sx,-13);ctx.quadraticCurveTo(sx*1.1,-5,sx*1.04,3.5);
+  });
+  ctx.stroke();
+ }else{
+  var buzz=p.hairStyle===4;
+  ctx.fillStyle=hc;if(buzz)ctx.globalAlpha=0.62;
+  ctx.beginPath();
+  if(view==="profile"){
+   ctx.moveTo(7.6,-9.9);                              // front hairline
+   ctx.quadraticCurveTo(4.6,-13.9,-0.5,-14.9);         // over the crown
+   ctx.quadraticCurveTo(-7.6,-15.2,-10.7,-10.2);       // occiput
+   ctx.quadraticCurveTo(-12.1,-4.5,-10.9,1.5);
+   ctx.quadraticCurveTo(-10.2,6.4,-8.0,8.8);           // nape
+   ctx.quadraticCurveTo(-6.2,5.6,-5.2,1.8);            // inner back edge
+   ctx.quadraticCurveTo(-4.2,-1.8,-1.6,-2.6);          // above the ear
+   ctx.lineTo(-0.1,2.3);                               // sideburn
+   ctx.quadraticCurveTo(1.0,-0.8,2.4,-4.4);            // temple
+   ctx.quadraticCurveTo(4.4,-7.6,7.6,-9.9);            // swept fringe line
+  }else if(view==="threequarter"){
+   ctx.moveTo(8.6,-8.6);
+   ctx.quadraticCurveTo(5.2,-13.8,-0.6,-14.9);
+   ctx.quadraticCurveTo(-7.8,-15,-11,-9.8);
+   ctx.quadraticCurveTo(-12.2,-3.5,-11,3.5);
+   ctx.quadraticCurveTo(-10.2,7.6,-8.2,9.2);
+   ctx.quadraticCurveTo(-8.6,3.5,-8.2,-1.5);
+   ctx.quadraticCurveTo(-6.4,-5.2,-3.4,-6.8);          // far hairline
+   ctx.quadraticCurveTo(1.5,-8.6,5.2,-8.2);
+   ctx.quadraticCurveTo(7.4,-8,8.6,-8.6);
+  }else{ // front
+   ctx.moveTo(-10.8,-4.5);
+   ctx.quadraticCurveTo(-10.6,-12.8,-4.5,-15.0);
+   ctx.quadraticCurveTo(0,-15.8,4.5,-15.0);
+   ctx.quadraticCurveTo(10.6,-12.8,10.8,-4.5);
+   ctx.quadraticCurveTo(10.9,0.5,9.9,2.6);             // sideburn R
+   ctx.quadraticCurveTo(9.2,-2.5,8.0,-5.6);
+   ctx.quadraticCurveTo(4.5,-8.3,0,-8.5);              // hairline arc
+   ctx.quadraticCurveTo(-4.5,-8.3,-8.0,-5.6);
+   ctx.quadraticCurveTo(-9.2,-2.5,-9.9,2.6);           // sideburn L
+   ctx.quadraticCurveTo(-10.9,0.5,-10.8,-4.5);
+  }
+  ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+ }
+ // wet strands following the skull, dark separations + pale highlights
+ ctx.lineCap="round";
+ ctx.strokeStyle="rgba(8,6,5,.3)";ctx.lineWidth=1.15;
+ ctx.beginPath();
+ if(view==="profile"){
+  ctx.moveTo(-8.6,-11.5);ctx.quadraticCurveTo(-4,-13.6,1.5,-13.2);
+  ctx.moveTo(-10,-6.5);ctx.quadraticCurveTo(-6,-10.5,-0.5,-11.6);
+  ctx.moveTo(-9.8,-1);ctx.quadraticCurveTo(-7.6,-5.5,-4,-8.6);
+ }else if(view==="back"){
+  ctx.moveTo(-7.5,-11);ctx.quadraticCurveTo(-3,-13.4,2,-13.6);
+  ctx.moveTo(-9,-5);ctx.quadraticCurveTo(-5,-9.5,0.5,-10.6);
+  ctx.moveTo(8.6,-8);ctx.quadraticCurveTo(5,-11.4,0.5,-12.2);
+ }else{
+  ctx.moveTo(-8.4,-10.5);ctx.quadraticCurveTo(-3.5,-13.2,2,-13.4);
+  ctx.moveTo(-9.4,-5.5);ctx.quadraticCurveTo(-5.5,-9.8,-0.5,-11);
+  ctx.moveTo(8.8,-8.6);ctx.quadraticCurveTo(5.4,-11.6,1,-12.4);
+ }
+ ctx.stroke();
+ ctx.strokeStyle="rgba(215,232,246,.34)";ctx.lineWidth=1.05;
+ ctx.beginPath();
+ if(view==="profile"){
+  ctx.moveTo(-7.4,-12.6);ctx.quadraticCurveTo(-3,-14.4,2.6,-13.9);
+  ctx.moveTo(-9.6,-8);ctx.quadraticCurveTo(-6.4,-11.6,-1.6,-12.6);
+ }else{
+  ctx.moveTo(-6.8,-12.2);ctx.quadraticCurveTo(-2.4,-14.4,3,-14.2);
+  ctx.moveTo(-9,-7.6);ctx.quadraticCurveTo(-5.8,-11.2,-1,-12.2);
+ }
+ ctx.stroke();
+}
+function drawBeard(p,view,v,o){
+ var hc=hairCol(p);
+ ctx.fillStyle=hc;ctx.globalAlpha=0.94;
+ if(view==="profile"){
+  ctx.beginPath();
+  ctx.moveTo(-0.4,1.6);                                // sideburn
+  ctx.quadraticCurveTo(2.6,4.6,5.4,5.9);                // cheek line
+  ctx.quadraticCurveTo(7.6,6.5,8.9,6.9);                // to mustache
+  ctx.quadraticCurveTo(9.7,7.5,9.2,8.3);
+  ctx.quadraticCurveTo(9.8,9.4,9.1,10.4);
+  ctx.quadraticCurveTo(8.6,12.2,8.8*v.jaw,13.2);        // chin beard
+  ctx.quadraticCurveTo(7.6,15.1,4.6,15.2);
+  ctx.quadraticCurveTo(-0.5,15.0,-4.6,13.2);
+  ctx.quadraticCurveTo(-7.0,11.2,-6.4,7.4);
+  ctx.quadraticCurveTo(-4.4,4.2,-0.4,1.6);
+  ctx.closePath();ctx.fill();
+ }else if(view==="threequarter"){
+  ctx.beginPath();
+  ctx.moveTo(-8.9,2.2);
+  ctx.quadraticCurveTo(-6.5,6.2,-2.5,7.6);
+  ctx.quadraticCurveTo(2.5,8.2,7.6,7.2);
+  ctx.quadraticCurveTo(8.8,8.4,8.3,10.2);
+  ctx.quadraticCurveTo(7.9,13.4,5.2,15.0);
+  ctx.quadraticCurveTo(0.5,16.0,-4.4,14.6);
+  ctx.quadraticCurveTo(-8.6,12.6,-9.4,7.8);
+  ctx.quadraticCurveTo(-9.6,4.6,-8.9,2.2);
+  ctx.closePath();ctx.fill();
+ }else if(view==="front"){
+  ctx.beginPath();
+  ctx.moveTo(-9.7,3.4);
+  ctx.quadraticCurveTo(-7.8,6.9,-3.4,8.1);
+  ctx.quadraticCurveTo(0,8.6,3.4,8.1);
+  ctx.quadraticCurveTo(7.8,6.9,9.7,3.4);
+  ctx.quadraticCurveTo(10.2,8.5,7.4,13.2);
+  ctx.quadraticCurveTo(4.4,15.9,0,16.0);
+  ctx.quadraticCurveTo(-4.4,15.9,-7.4,13.2);
+  ctx.quadraticCurveTo(-10.2,8.5,-9.7,1.8);
+  ctx.closePath();ctx.fill();
+ }
+ ctx.globalAlpha=1;
+ ctx.strokeStyle="rgba(215,232,246,.22)";ctx.lineWidth=1.0;ctx.lineCap="round";
+ ctx.beginPath();
+ if(view==="profile"){ctx.moveTo(1,9);ctx.quadraticCurveTo(3.4,12.4,6.4,13.8)}
+ else{ctx.moveTo(-4,10.5);ctx.quadraticCurveTo(-1.5,13.6,2.5,14.6)}
+ ctx.stroke();
+}
+function drawCapMedic(view){
+ var navy="#14365c",dark="#0f2c4c";
+ if(view==="profile"){
+  ctx.fillStyle=dark; // brim, pointing where she faces
+  ctx.beginPath();
+  ctx.moveTo(5.8,-7.9);
+  ctx.quadraticCurveTo(12.5,-7.3,16.9,-5.6);
+  ctx.quadraticCurveTo(17.7,-4.2,15.9,-3.7);
+  ctx.quadraticCurveTo(10.5,-4.7,6.4,-5.5);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,.14)";
+  ctx.beginPath();ctx.ellipse(12.4,-6.2,4.6,1.15,-0.12,0,6.29);ctx.fill();
+ }
+ ctx.fillStyle=navy; // crown dome over the skull
+ ctx.beginPath();
+ if(view==="profile"){
+  ctx.moveTo(-11.2,-5.2);
+  ctx.quadraticCurveTo(-11,-13.8,-3.5,-15.6);
+  ctx.quadraticCurveTo(4.5,-16.2,8.8,-11.5);
+  ctx.quadraticCurveTo(10.2,-8.6,9.4,-6.6);
+  ctx.quadraticCurveTo(2,-8.7,-5.5,-8.5);
+  ctx.quadraticCurveTo(-9.6,-8.2,-11.2,-5.2);
+ }else if(view==="back"){
+  ctx.moveTo(-11.2,-4.6);
+  ctx.quadraticCurveTo(-11,-13.6,-3.5,-15.5);
+  ctx.quadraticCurveTo(0,-16,3.5,-15.5);
+  ctx.quadraticCurveTo(11,-13.6,11.2,-4.6);
+  ctx.quadraticCurveTo(5,-6.4,0,-6.4);
+  ctx.quadraticCurveTo(-5,-6.4,-11.2,-4.6);
+ }else{
+  var off=view==="threequarter"?1.6:0;
+  ctx.moveTo(-11.2+off,-5.0);
+  ctx.quadraticCurveTo(-11+off,-13.8,-3.5+off,-15.6);
+  ctx.quadraticCurveTo(0+off,-16.1,3.5+off,-15.6);
+  ctx.quadraticCurveTo(11+off,-13.8,11.2+off,-5.0);
+  ctx.quadraticCurveTo(5+off,-7.2,0+off,-7.2);
+  ctx.quadraticCurveTo(-5+off,-7.2,-11.2+off,-5.0);
+ }
+ ctx.closePath();ctx.fill();
+ ctx.fillStyle="rgba(255,255,255,.16)"; // wet sheen on the dome
+ ctx.beginPath();ctx.ellipse(-3.4,-13.2,5.6,2.5,-0.3,0,6.29);ctx.fill();
+ ctx.strokeStyle="rgba(6,16,30,.5)";ctx.lineWidth=1.2; // panel seams
+ ctx.beginPath();
+ ctx.moveTo(-0.5,-15.9);ctx.quadraticCurveTo(-0.8,-11.5,-1.2,-8.2);
+ ctx.moveTo(5.8,-15.1);ctx.quadraticCurveTo(6.8,-11.6,7.2,-8.4);
+ ctx.stroke();
+ if(view==="front"||view==="threequarter"){ // brim across the forehead
+  var bx=view==="threequarter"?2.6:0;
+  ctx.fillStyle=dark;
+  ctx.beginPath();ctx.ellipse(bx,-6.3,11.6,3.1,view==="threequarter"?0.07:0,0,6.29);ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,.15)";
+  ctx.beginPath();ctx.ellipse(bx-2,-7.3,7.5,1.5,0,0,6.29);ctx.fill();
+ }
+ if(view==="back"){ // adjustment strap
+  ctx.fillStyle=dark;rr(-6.5,-7.6,13,3.4,1.6);ctx.fill();
+  ctx.fillStyle="#8fa6b8";rr(-2.2,-7.2,4.4,2.6,1);ctx.fill();
+ }else{ // cross badge on the front panel
+  var cx2=view==="profile"?2.6:(view==="threequarter"?2.2:0);
+  ctx.fillStyle="#fff";
+  ctx.fillRect(cx2-1.15,-13.6,2.3,6.6);ctx.fillRect(cx2-3.3,-11.45,6.6,2.3);
+ }
+}
+function drawMaskO2(view){
+ var mg=ctx.createLinearGradient(0,-2,0,14);
+ mg.addColorStop(0,"rgba(182,232,250,.95)");mg.addColorStop(1,"rgba(112,190,228,.92)");
+ ctx.strokeStyle="rgba(195,230,248,.9)";ctx.lineWidth=2.1;ctx.lineCap="round";
+ ctx.beginPath(); // strap back to the ear
+ if(view==="profile"){ctx.moveTo(4.6,1.6);ctx.quadraticCurveTo(-0.5,0.4,-2.4,0.9)}
+ else{ctx.moveTo(-5.6,1.8);ctx.quadraticCurveTo(-9.4,1.2,-10.2,1.4);
+      ctx.moveTo(5.6,1.8);ctx.quadraticCurveTo(9.4,1.2,10.2,1.4)}
+ ctx.stroke();
+ ctx.fillStyle=mg;ctx.beginPath();
+ if(view==="profile"){
+  ctx.moveTo(6.9,-1.6);
+  ctx.quadraticCurveTo(11.9,0.6,12.3,4.6);
+  ctx.quadraticCurveTo(12.1,9.6,9.8,13.2);
+  ctx.quadraticCurveTo(6.4,14.6,3.9,11.6);
+  ctx.quadraticCurveTo(2.6,6.5,3.6,1.8);
+  ctx.quadraticCurveTo(4.4,-0.8,6.9,-1.6);
+ }else{
+  var cx3=view==="threequarter"?2.4:0;
+  ctx.moveTo(cx3-1.2,-1.8);
+  ctx.quadraticCurveTo(cx3+5.8,-0.6,cx3+6.4,4.8);
+  ctx.quadraticCurveTo(cx3+6.2,10.4,cx3+3.2,13.4);
+  ctx.quadraticCurveTo(cx3,14.8,cx3-3.2,13.4);
+  ctx.quadraticCurveTo(cx3-6.2,10.4,cx3-6.4,4.8);
+  ctx.quadraticCurveTo(cx3-5.8,-0.6,cx3-1.2,-1.8);
+ }
+ ctx.closePath();ctx.fill();
+ ctx.strokeStyle="rgba(238,250,255,.9)";ctx.lineWidth=1.45;ctx.stroke();
+ ctx.fillStyle="rgba(242,252,255,.95)"; // valve
+ ctx.beginPath();ctx.arc(view==="profile"?8.4:(view==="threequarter"?4.6:0),8.6,3.05,0,6.29);ctx.fill();
+ ctx.fillStyle="rgba(90,150,190,.8)";
+ ctx.beginPath();ctx.arc(view==="profile"?8.4:(view==="threequarter"?4.6:0),8.6,1.45,0,6.29);ctx.fill();
+ ctx.fillStyle="rgba(255,255,255,.38)"; // sheen
+ ctx.beginPath();ctx.ellipse(view==="profile"?5.6:-2.6,3.6,1.9,4.4,-0.25,0,6.29);ctx.fill();
+}
+/* Standing head. opts: view, eyes, mouth, pain, pale, blue, cap, look
+   (vertical gaze), tilt/rot, scalpCut, bruise, mask. */
+function drawHeadStand(x,y,p,o){
+ o=o||{};
+ var view=o.view||"threequarter";
+ var v=faceVar(p);
+ var open=o.eyes==="closed"?0:(o.eyes==="half"?0.45:1);
+ var look=clamp(o.look||0,-1.4,1.7);
+ var browCol=shade(hairCol(p)==="#a9aeb4"?"#7d838a":hairCol(p),-8);
+ ctx.save();ctx.translate(x,y);ctx.rotate(o.rot!==undefined?o.rot:(o.tilt||0));
+ hairBackMass(p,view);
+ /* skull + skin, light from front-top */
+ var lg=ctx.createRadialGradient(view==="profile"?5:2.5,-7.5,2,0,1,19);
+ lg.addColorStop(0,shade(p.skin,34));
+ lg.addColorStop(0.55,p.skin);
+ lg.addColorStop(1,shade(p.skin,-42));
+ headPath(view,v);ctx.fillStyle=lg;ctx.fill();
+ ctx.save();headPath(view,v);ctx.clip();
+ if(o.pale>0.02){ctx.fillStyle="rgba(226,234,240,"+(o.pale*0.7)+")";ctx.fillRect(-14,-16,28,32)}
+ if(o.blue>0.02){ctx.fillStyle="rgba(108,134,182,"+(o.blue*0.46)+")";ctx.fillRect(-14,-16,28,32)}
+ // form shading: far/back side falls off, cheekbone + forehead catch light
+ if(view==="profile"){
+  ctx.fillStyle="rgba(70,40,26,.20)";
+  ctx.beginPath();ctx.ellipse(-7.6,1.5,4.6,9.5,0.12,0,6.29);ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,.13)";
+  ctx.beginPath();ctx.ellipse(5.2,-8.2,3.6,4.6,-0.3,0,6.29);ctx.fill();
+  ctx.beginPath();ctx.ellipse(3.6,3.4,3.4,2.7,-0.35,0,6.29);ctx.fill();
+  ctx.fillStyle="rgba(70,40,26,.16)"; // jaw shadow
+  ctx.beginPath();ctx.ellipse(0.5,12.6,6.4,2.9,0.06,0,6.29);ctx.fill();
+ }else if(view==="threequarter"){
+  ctx.fillStyle="rgba(70,40,26,.24)";
+  ctx.beginPath();ctx.ellipse(-8.2,1,4.2,10,0.08,0,6.29);ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,.12)";
+  ctx.beginPath();ctx.ellipse(3.4,-8.4,4.4,4.4,-0.25,0,6.29);ctx.fill();
+  ctx.beginPath();ctx.ellipse(4.6,3.6,3.5,2.7,-0.3,0,6.29);ctx.fill();
+  ctx.fillStyle="rgba(70,40,26,.15)";
+  ctx.beginPath();ctx.ellipse(0.8,12.8,6.2,2.8,0.04,0,6.29);ctx.fill();
+ }else if(view==="front"){
+  ctx.fillStyle="rgba(70,40,26,.20)";
+  ctx.beginPath();ctx.ellipse(-9.4,1.5,3.6,9.5,0.06,0,6.29);ctx.fill();
+  ctx.beginPath();ctx.ellipse(9.4,1.5,3.6,9.5,-0.06,0,6.29);ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,.12)";
+  ctx.beginPath();ctx.ellipse(0,-8.6,5,4.2,0,0,6.29);ctx.fill();
+  ctx.beginPath();ctx.ellipse(-4.6,3.8,3,2.4,-0.3,0,6.29);ctx.fill();
+  ctx.beginPath();ctx.ellipse(4.6,3.8,3,2.4,0.3,0,6.29);ctx.fill();
+  ctx.fillStyle="rgba(70,40,26,.15)";
+  ctx.beginPath();ctx.ellipse(0,13,5.6,2.6,0,0,6.29);ctx.fill();
+ }
+ if(v.ageF>0.2&&view!=="back"){ // forehead lines
+  ctx.strokeStyle="rgba(88,52,34,"+(0.3*v.ageF)+")";ctx.lineWidth=1.0;ctx.lineCap="round";
+  var fx=view==="profile"?4.6:(view==="threequarter"?2.6:0);
+  ctx.beginPath();ctx.moveTo(fx-3.6,-6.4);ctx.quadraticCurveTo(fx,-7.3,fx+3.6,-6.4);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(fx-3.2,-8.1);ctx.quadraticCurveTo(fx,-8.9,fx+3.2,-8.1);ctx.stroke();
+ }
+ ctx.restore();
+ if(view!=="back"){
+  /* ears sit between brow and nose-bottom lines */
+  if(view==="profile")drawEar(-2.5,0.9,1,p,false);
+  else if(view==="threequarter")drawEar(-9.3,1.1,0.82,p,true);
+  else{drawEar(-10.0*v.fw,1.1,0.88,p,true);drawEar(10.0*v.fw,1.1,0.88,p,false)}
+  if(p.beard)drawBeard(p,view,v,o);
+  var painIn=o.pain?1.7:0; // inner brow ends drop in pain
+  if(view==="profile"){
+   drawBrow(1.4,-4.1+painIn*0.35,7.3,-3.5+painIn,v,browCol);
+   drawEye(4.5,-0.5,4.7,open,0.75,look*0.55,v);
+   // nose: bridge shadow, nostril, ala
+   ctx.strokeStyle="rgba(92,54,34,.5)";ctx.lineWidth=1.3;ctx.lineCap="round";
+   ctx.beginPath();ctx.moveTo(8.5,-1.6);ctx.quadraticCurveTo(9.6,1.2,10.6,3.1);ctx.stroke();
+   ctx.fillStyle="rgba(62,36,24,.62)";
+   ctx.beginPath();ctx.ellipse(9.3,4.65,1.25,0.85,0.5,0,6.29);ctx.fill();
+   ctx.strokeStyle="rgba(92,54,34,.45)";ctx.lineWidth=1.1;
+   ctx.beginPath();ctx.moveTo(7.9,3.6);ctx.quadraticCurveTo(8.7,5.1,7.8,6.0);ctx.stroke();
+   // nasolabial fold
+   ctx.strokeStyle="rgba(88,52,34,"+(0.22+0.34*v.ageF)+")";ctx.lineWidth=1.1;
+   ctx.beginPath();ctx.moveTo(7.7,5.9);ctx.quadraticCurveTo(7.1,7.6,7.5,9.2);ctx.stroke();
+   // lips in profile
+   var lipD=o.blue>0.3?"#54648f":(o.pale>0.35?"#8f7168":"#9c4f47");
+   var lipL=o.blue>0.3?"#7283ab":(o.pale>0.35?"#a98a80":"#c07368");
+   if(o.mouth==="open"){
+    ctx.fillStyle="#4d1e1b";
+    ctx.beginPath();ctx.ellipse(8.6,8.7,1.85,2.15*v.lip,0.12,0,6.29);ctx.fill();
+    ctx.fillStyle="rgba(244,240,232,.92)";
+    ctx.beginPath();ctx.ellipse(8.9,7.15,1.35,0.8,0.15,0,Math.PI);ctx.fill();
+    ctx.strokeStyle=lipD;ctx.lineWidth=1.55;
+    ctx.beginPath();ctx.ellipse(8.6,8.7,2.05,2.4*v.lip,0.12,0,6.29);ctx.stroke();
+   }else if(o.pain){
+    ctx.fillStyle="rgba(242,238,228,.96)";rr(7.3,7.2,2.9,2.9,1.2);ctx.fill();
+    ctx.strokeStyle=lipD;ctx.lineWidth=1.55;rr(7.15,7.0,3.2,3.3,1.3);ctx.stroke();
+   }else{
+    ctx.fillStyle=lipD;ctx.beginPath();
+    ctx.moveTo(8.15,7.15);ctx.quadraticCurveTo(9.65,7.55,9.25,8.35);
+    ctx.quadraticCurveTo(8.6,8.6,8.1,8.2);ctx.closePath();ctx.fill();
+    ctx.fillStyle=lipL;ctx.beginPath();
+    ctx.moveTo(8.2,8.55);ctx.quadraticCurveTo(9.7,9.15,9.15,10.05);
+    ctx.quadraticCurveTo(8.45,10.25,8.15,9.5);ctx.closePath();ctx.fill();
+    ctx.strokeStyle="rgba(64,28,26,.85)";ctx.lineWidth=1.25;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(8.05,8.42);ctx.quadraticCurveTo(8.85,8.55,9.3,8.4);ctx.stroke();
+   }
+  }else if(view==="threequarter"){
+   drawBrow(-6.3,-3.9,-1.7,-3.6+painIn,v,browCol);
+   drawBrow(2.1,-3.6+painIn,7.2,-4.0,v,browCol);
+   drawEye(-3.9,-0.6,3.9,open,0.55,look*0.5,v);
+   drawEye(4.5,-0.5,4.6,open,0.7,look*0.55,v);
+   // nose turned with the face: bridge, tip highlight, nostril shadow
+   ctx.strokeStyle="rgba(92,54,34,.5)";ctx.lineWidth=1.3;ctx.lineCap="round";
+   ctx.beginPath();ctx.moveTo(2.5,-2.0);ctx.quadraticCurveTo(4.6,1.0,6.3,3.0);ctx.stroke();
+   ctx.fillStyle="rgba(255,255,255,.24)";
+   ctx.beginPath();ctx.ellipse(6.9,3.3,1.7,1.25,-0.4,0,6.29);ctx.fill();
+   ctx.fillStyle="rgba(62,36,24,.55)";
+   ctx.beginPath();ctx.ellipse(5.4,4.95,1.7,0.9,0.25,0,6.29);ctx.fill();
+   ctx.beginPath();ctx.ellipse(8.15,4.75,1.05,0.75,0.5,0,6.29);ctx.fill();
+   ctx.strokeStyle="rgba(88,52,34,"+(0.2+0.32*v.ageF)+")";ctx.lineWidth=1.1;
+   ctx.beginPath();ctx.moveTo(4.3,5.7);ctx.quadraticCurveTo(3.6,7.5,4.1,9.1);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(8.2,5.9);ctx.quadraticCurveTo(8.5,7.6,8.0,9.2);ctx.stroke();
+   drawLips(2.7,8.35,6.6,o,v);
+  }else{ // front
+   drawBrow(-7.1,-4.0,-1.8,-3.6+painIn,v,browCol);
+   drawBrow(1.8,-3.6+painIn,7.1,-4.0,v,browCol);
+   drawEye(-4.1,-0.6,4.5,open,0.35,look*0.55,v);
+   drawEye(4.1,-0.6,4.5,open,0.35,look*0.55,v);
+   ctx.strokeStyle="rgba(92,54,34,.45)";ctx.lineWidth=1.25;ctx.lineCap="round";
+   ctx.beginPath();ctx.moveTo(-1.5,-1.8);ctx.quadraticCurveTo(-1.9,1.4,-2.3,3.6);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(1.5,-1.8);ctx.quadraticCurveTo(1.9,1.4,2.3,3.6);ctx.stroke();
+   ctx.fillStyle="rgba(255,255,255,.22)";
+   ctx.beginPath();ctx.ellipse(0,3.2,1.9,1.5,0,0,6.29);ctx.fill();
+   ctx.fillStyle="rgba(62,36,24,.58)";
+   ctx.beginPath();ctx.ellipse(-1.65,4.85,1.05,0.78,0.35,0,6.29);ctx.fill();
+   ctx.beginPath();ctx.ellipse(1.65,4.85,1.05,0.78,-0.35,0,6.29);ctx.fill();
+   ctx.strokeStyle="rgba(88,52,34,"+(0.2+0.32*v.ageF)+")";ctx.lineWidth=1.1;
+   ctx.beginPath();ctx.moveTo(-3.1,5.7);ctx.quadraticCurveTo(-3.9,7.5,-3.5,9.1);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(3.1,5.7);ctx.quadraticCurveTo(3.9,7.5,3.5,9.1);ctx.stroke();
+   drawLips(0,8.35,7.0,o,v);
+  }
+  if(o.bruise){
+   ctx.fillStyle="rgba(96,64,130,.34)";
+   var bx2=view==="profile"?5.2:3.4;
+   ctx.beginPath();ctx.ellipse(bx2,3.1,3.7,2.9,0.4,0,6.29);ctx.fill();
+   ctx.fillStyle="rgba(70,44,104,.3)";
+   ctx.beginPath();ctx.ellipse(bx2+0.8,1.4,2.6,1.9,0.3,0,6.29);ctx.fill();
+  }
+ }
+ hairCap(p,view,v);
+ if(o.scalpCut&&view!=="back"){
+  ctx.fillStyle="rgba(150,20,32,.88)";
+  ctx.beginPath();ctx.ellipse(view==="profile"?4.6:2.8,-10.6,3.7,2.1,0.45,0,6.29);ctx.fill();
+  ctx.strokeStyle="rgba(150,20,32,.8)";ctx.lineWidth=2.2;ctx.lineCap="round";
+  ctx.beginPath();
+  if(view==="profile"){ctx.moveTo(6.2,-9.4);ctx.quadraticCurveTo(7.9,-4.5,7.3,0.8)}
+  else{ctx.moveTo(4.6,-9.6);ctx.quadraticCurveTo(6.6,-4.8,6.2,0.4)}
+  ctx.stroke();
+ }
+ if(o.cap)drawCapMedic(view);
+ if(o.mask&&view!=="back")drawMaskO2(view);
+ // rain on skin
+ ctx.fillStyle="rgba(222,240,250,.34)";
+ [[-5.2,-5.6],[6.1,-4.6]].forEach(function(d){
+  if(view==="back"&&d[1]>0)return;
+  ctx.beginPath();ctx.ellipse(d[0],d[1],1.0,1.6,0.2,0,6.29);ctx.fill();
+ });
+ ctx.restore();
+}
+/* Lying head: true profile rotated supine — forehead back on the pillow,
+   nose up, chin toward the chest; hair spreads on the pillow. */
+function drawHeadLying(x,y,p,o){
+ o=o||{};
+ var oo={};for(var key in o)oo[key]=o[key];
+ oo.rot=-1.16+(o.tilt||0);oo.view="profile";oo.lying=true;
+ drawHeadStand(x,y,p,oo);
+}
+function patientFaceOpts(p,v,pale){
+ var conscious=/Alert/.test(v.conscious),drowsy=/Drowsy|Confused/.test(v.conscious);
+ var eyes="open";
+ if(p.dead||p.arch.expectant||v.pulse===0||/Unresponsive/.test(v.conscious))eyes="closed";
+ else if(drowsy||p.health<38)eyes="half";
+ var mouth="closed";
+ if(v.pulse===0||v.rr>26||(v.rr>0&&v.rr<10))mouth="open";
+ var blue=(v.spo2>0&&v.spo2<90)||p.key==="airwayObs"&&!p.treated.airway?0.75:
+          (v.spo2>0&&v.spo2<94?0.35:0);
+ if(p.treated.airway)blue*=0.35;
+ return {eyes:eyes,mouth:mouth,pale:pale,blue:blue,
+  pain:conscious&&v.pain>=8&&!p.treated.pain,
+  scalpCut:p.key==="walking2",bruise:p.key==="fractureArm"||p.key==="walking"};
+}
+/* Standing torso with outfit detail. lean shifts the shoulders forward (+x). */
+function torsoStand(p,hipY,shY,lean,blood){
+ var b=p.build||1,sh=17.5*b,wa=13.6*b,hp=15.2*b;
+ if(p.outfit===1){ // hood lump behind the neck
+  ctx.fillStyle=shade(p.cloth,-26);
+  ctx.beginPath();ctx.ellipse(lean-sh*0.62,shY+3,10*b,12*b,0.35,0,6.29);ctx.fill();
+ }
+ var g=vgrad(shY,hipY+8,[[0,shade(p.cloth,42)],[0.5,p.cloth],[1,shade(p.cloth,-42)]]);
+ ctx.beginPath();
+ ctx.moveTo(lean-sh,shY+4);
+ ctx.quadraticCurveTo(lean-sh-2,shY+22,lean*0.6-wa,(shY+hipY)/2+4);
+ ctx.quadraticCurveTo(lean*0.25-hp,hipY-4,lean*0.25-hp+1,hipY+7);
+ ctx.quadraticCurveTo(lean*0.25,hipY+12,lean*0.25+hp-1,hipY+7);
+ ctx.quadraticCurveTo(lean*0.25+hp,hipY-6,lean*0.6+wa,(shY+hipY)/2+2);
+ ctx.quadraticCurveTo(lean+sh+2,shY+20,lean+sh,shY+4);
+ ctx.quadraticCurveTo(lean+sh*0.45,shY-3,lean+3,shY+1);
+ ctx.quadraticCurveTo(lean-sh*0.5,shY-3,lean-sh,shY+4);
+ ctx.closePath();ctx.fillStyle=g;ctx.fill();
+ // far-side shadow + chest light
+ ctx.fillStyle="rgba(5,10,18,.26)";
+ ctx.beginPath();
+ ctx.moveTo(lean+wa*0.4,shY+2);
+ ctx.quadraticCurveTo(lean+sh+2,shY+20,lean+wa,(shY+hipY)/2+2);
+ ctx.quadraticCurveTo(lean+hp,hipY-4,lean+hp-1,hipY+7);
+ ctx.quadraticCurveTo(lean+wa*0.5,hipY+10,lean+wa*0.4,hipY);
+ ctx.closePath();ctx.fill();
+ ctx.fillStyle="rgba(255,255,255,.13)";
+ ctx.beginPath();ctx.ellipse(lean-sh*0.42,shY+18,7*b,15*b,0.18,0,6.29);ctx.fill();
+ foldLines([
+  [lean-wa*0.7,shY+26,lean-wa*0.55,(shY+hipY)/2,lean-wa*0.72,hipY-2],
+  [lean+wa*0.55,shY+24,lean+wa*0.7,(shY+hipY)/2,lean+wa*0.5,hipY-4],
+  [lean-4,hipY-14,lean+2,hipY-8,lean-2,hipY+2]
+ ],"rgba(5,10,18,1)",0.28);
+ var midX=lean+2;
+ if(p.outfit===0){ // jacket: zipper, collar, pockets
+  ctx.strokeStyle="rgba(8,14,22,.55)";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(midX,shY+3);ctx.lineTo(midX-1,hipY+6);ctx.stroke();
+  ctx.fillStyle=shade(p.cloth,-30);
+  poly([[midX-8,shY],[midX,shY+11],[midX+1,shY]],shade(p.cloth,-30));
+  poly([[midX+9,shY],[midX+1,shY+11],[midX,shY]],shade(p.cloth,-16));
+  ctx.strokeStyle="rgba(8,14,22,.4)";ctx.lineWidth=1.6;
+  rr(lean-hp+3,hipY-12,11,8,2);ctx.stroke();rr(lean+hp-14,hipY-12,11,8,2);ctx.stroke();
+ }else if(p.outfit===1){ // hoodie: drawstrings + kangaroo pocket
+  ctx.strokeStyle="rgba(240,244,248,.75)";ctx.lineWidth=1.7;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(midX-4,shY+4);ctx.quadraticCurveTo(midX-5,shY+13,midX-3,shY+19);
+  ctx.moveTo(midX+5,shY+4);ctx.quadraticCurveTo(midX+6,shY+13,midX+4,shY+18);ctx.stroke();
+  ctx.fillStyle=shade(p.cloth,-18);
+  poly([[lean-11*b,hipY-13],[lean+11*b,hipY-13],[lean+8*b,hipY+5],[lean-8*b,hipY+5]],shade(p.cloth,-18));
+  ctx.strokeStyle="rgba(8,14,22,.4)";ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.moveTo(lean-11*b,hipY-13);ctx.lineTo(lean-8*b,hipY+5);
+  ctx.moveTo(lean+11*b,hipY-13);ctx.lineTo(lean+8*b,hipY+5);ctx.stroke();
+ }else if(p.outfit===2){ // work shirt + hi-vis vest panels
+  ctx.fillStyle="rgba(196,224,52,.92)";
+  poly([[lean-sh+2,shY+6],[lean-3,shY+4],[lean-4,hipY+6],[lean-hp+2,hipY+6]],"rgba(196,224,52,.92)");
+  poly([[lean+sh-2,shY+6],[lean+6,shY+4],[lean+5,hipY+6],[lean+hp-2,hipY+6]],"rgba(178,206,44,.92)");
+  ctx.fillStyle="rgba(232,242,248,.92)";
+  ctx.fillRect(lean-hp+2,hipY-16,(hp*2-4),5.4);
+  ctx.fillStyle=shade(p.cloth,-28);
+  poly([[midX-7,shY],[midX+1,shY+10],[midX+2,shY]],shade(p.cloth,-28));
+  poly([[midX+8,shY],[midX+2,shY+10],[midX+1,shY]],shade(p.cloth,-14));
+ }else if(p.outfit===3){ // dress: neckline, waist seam, skirt flare
+  ctx.fillStyle=shade(p.skin,-8);
+  poly([[lean-6,shY],[lean+8,shY],[lean+1,shY+13]],shade(p.skin,-8));
+  ctx.strokeStyle="rgba(8,14,22,.45)";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(lean-wa,hipY-16);
+  ctx.quadraticCurveTo(lean,hipY-11,lean+wa,hipY-16);ctx.stroke();
+  var sg=vgrad(hipY-14,hipY+30,[[0,shade(p.cloth,26)],[1,shade(p.cloth,-44)]]);
+  ctx.beginPath();
+  ctx.moveTo(lean-wa,hipY-14);
+  ctx.quadraticCurveTo(lean-hp-7*b,hipY+12,lean-hp-4*b,hipY+27);
+  ctx.quadraticCurveTo(lean,hipY+34,lean+hp+5*b,hipY+26);
+  ctx.quadraticCurveTo(lean+hp+6*b,hipY+10,lean+wa,hipY-14);
+  ctx.quadraticCurveTo(lean,hipY-9,lean-wa,hipY-14);
+  ctx.closePath();ctx.fillStyle=sg;ctx.fill();
+  foldLines([
+   [lean-wa*0.6,hipY-10,lean-hp*0.7,hipY+8,lean-hp*0.66,hipY+26],
+   [lean+2,hipY-9,lean+3,hipY+10,lean+1,hipY+29],
+   [lean+wa*0.62,hipY-10,lean+hp*0.72,hipY+8,lean+hp*0.68,hipY+25]
+  ],"rgba(5,10,18,1)",0.3);
+ }else{ // sweater: crew collar + ribbing
+  ctx.strokeStyle=shade(p.cloth,-34);ctx.lineWidth=3.4;
+  ctx.beginPath();ctx.arc(lean+1,shY+1,8.4,0.15,Math.PI-0.15);ctx.stroke();
+  ctx.strokeStyle="rgba(255,255,255,.1)";ctx.lineWidth=1.3;
+  for(var i=0;i<4;i++){
+   ctx.beginPath();ctx.moveTo(lean-wa+2,shY+18+i*11);
+   ctx.quadraticCurveTo(lean,shY+21+i*11,lean+wa-2,shY+18+i*11);ctx.stroke();
+  }
+ }
+ if(blood){
+  ctx.fillStyle="rgba(128,16,28,.78)";
+  ctx.beginPath();ctx.ellipse(lean+wa*0.42,shY+30,8.5*b,11*b,0.4,0,6.29);ctx.fill();
+  ctx.fillStyle="rgba(96,8,18,.7)";
+  ctx.beginPath();ctx.ellipse(lean+wa*0.2,shY+42,6*b,8*b,-0.3,0,6.29);ctx.fill();
+ }
+}
+function legStand(p,hipX,hipY,footX,footY,far,skinLeg,pitch){
+ var b=p.build||1;
+ var pants=p.outfit===3?"#2e2a33":p.pants;
+ var col=skinLeg?p.skin:(far?shade(pants,-26):pants);
+ var knee=ik(hipX,hipY,footX,footY-4,42,42,-1); // knee bends forward, toward facing
+ seg(hipX,hipY,knee.ex,knee.ey,14.6*b,10.6*b,col,far?0.05:0.12);
+ seg(knee.ex,knee.ey,footX,footY-4,10*b,6.8*b,col,far?0.05:0.12);
+ if(!skinLeg){ // cuff + crease
+  ctx.strokeStyle="rgba(5,10,18,.4)";ctx.lineWidth=1.7;
+  ctx.beginPath();ctx.moveTo(footX-4.6,footY-9);ctx.lineTo(footX+4.6,footY-9);ctx.stroke();
+  ctx.strokeStyle="rgba(255,255,255,.12)";ctx.lineWidth=1.3;
+  ctx.beginPath();ctx.moveTo(hipX+2,hipY+8);
+  ctx.quadraticCurveTo(knee.ex+2.4,(knee.ey+footY)/2,footX+1.6,footY-10);ctx.stroke();
+ }
+ drawShoe(footX+1,footY-1.4,pitch||0,p.shoe||"#232a33",false);
+}
+/* Foot pitch through the stride: a = cycle angle, foot x = sin(a)*amp,
+   lift peaks near a = 0 (mid-swing). Heel strike toe-up, flat mid-stance,
+   toe-off heel raised, toe level through swing. */
+function footPitch(a){
+ var s=Math.sin(a);
+ var pitch=s>0?-0.26*s:-0.64*s;
+ var lift=Math.max(0,Math.sin(a+Math.PI*0.52));
+ if(lift>0.25)pitch=pitch+( -0.05-pitch)*Math.min(1,(lift-0.25)*2.4);
+ return pitch;
+}
+function armStand(p,shX,shY,handX,handY,far,glove,sleeveCol){
+ var b=p.build||1;
+ var col=sleeveCol||(far?shade(p.cloth,-30):p.cloth);
+ var el=ik(shX,shY,handX,handY,31,29,1); // elbow points back, away from facing
+ seg(shX,shY,el.ex,el.ey,12.6*b,9.6*b,col,far?0.05:0.13);
+ var foreCol=(p.outfit===2||p.outfit===3)&&!sleeveCol?p.skin:col;
+ seg(el.ex,el.ey,handX,handY,9*b,6.6*b,foreCol,far?0.05:0.13);
+ if(foreCol!==p.skin){ // cuff
+  ctx.strokeStyle="rgba(5,10,18,.4)";ctx.lineWidth=1.8;
+  var a=Math.atan2(handY-el.ey,handX-el.ex);
+  ctx.beginPath();
+  ctx.moveTo(handX-Math.cos(a)*6-Math.sin(a)*4,handY-Math.sin(a)*6+Math.cos(a)*4);
+  ctx.lineTo(handX-Math.cos(a)*6+Math.sin(a)*4,handY-Math.sin(a)*6-Math.cos(a)*4);
+  ctx.stroke();
+ }
+ drawHand(handX,handY,Math.atan2(handY-el.ey,handX-el.ex),p.skin,glove,0.96);
+ return el;
+}
+function drawPatient(p){
+ var s=p.s,x=p.x,y=p.y;
+ var v=displayVitals(p);
+ var breath=v.rr>0?Math.sin(animT*v.rr/60*6.28+p.phase):0;
+ var walkingPose=p.arch.walking&&!p.dead;
+ var act=(G.action&&G.action.p===p)?G.action:null;
+ var prog=act?actionProgress():0;
+ var ease=prog*prog*(3-2*prog);
+ var busMoving=false;
+ if(act&&act.type==="load"){
+  x+=(738-p.x)*ease;y+=(472-p.y)*ease;s*=1-0.13*ease;
+ }else if(act&&act.type==="bus"){
+  x+=(-70-p.x)*ease;y+=(548-p.y)*ease*0.55;s*=1-0.22*ease;
+  busMoving=true;
+ }
+ var shiver=(!p.dead&&!p.arch.expectant&&p.health<55&&p.rate>0.2&&!REDUCED)?Math.sin(animT*36+p.phase)*1.1*s:0;
+ var crit=p.assessed&&!p.resolved&&!p.dead&&p.health<26&&p.rate>0.05;
+ var selected=G.selected===p;
+ if(selected||crit){
+  var pulse=crit?(0.65+0.35*Math.sin(animT*8)):1;
+  var ringRgb=crit?"255,70,85":"56,214,232";
+  var ringR=walkingPose?62:104;
+  var rg=ctx.createRadialGradient(x,y,8,x,y,ringR*s);
+  rg.addColorStop(0,"rgba("+ringRgb+","+(0.2*pulse)+")");rg.addColorStop(1,"rgba("+ringRgb+",0)");
+  ctx.save();ctx.translate(x,y);ctx.scale(1,0.26);ctx.translate(-x,-y);
+  ctx.fillStyle=rg;ctx.beginPath();ctx.arc(x,y,ringR*s,0,6.29);ctx.fill();ctx.restore();
+  ctx.save();ctx.setLineDash([9,6]);ctx.lineDashOffset=REDUCED?0:-animT*30;
+  ctx.strokeStyle="rgba("+ringRgb+","+(0.95*pulse)+")";ctx.lineWidth=2.8;
+  ctx.beginPath();ctx.ellipse(x,y+4*s,(ringR-4)*s,(ringR-4)*0.25*s,0,0,6.29);ctx.stroke();ctx.restore();
+ }
+ ctx.save();ctx.translate(x+shiver,y);ctx.scale(s,s);
+ ellipse(0,7,walkingPose?46:96,walkingPose?10:13,"rgba(0,0,0,.52)");
+ ellipse(0,11,walkingPose?36:82,8,"rgba(8,14,22,.4)");
+ ctx.fillStyle="rgba(150,190,225,.07)";
+ rr(walkingPose?-38:-84,9,walkingPose?76:168,9,5);ctx.fill(); // wet reflection
+ var pale=p.arch.expectant||p.dead?0.72:clamp((58-p.health)/74,0,0.62);
+ var covered=p.arch.expectant||p.dead;
+ var b=p.build||1;
+ var skinCol=pale>0.34?shade(p.skin,36):p.skin;
+ if(walkingPose){
+  var face=busMoving?-1:1;
+  var limp=p.key==="walking2";
+  var ph=busMoving?-x*0.048:0;
+  var sway=busMoving?0:Math.sin(animT*1.5+p.phase)*2.4;
+  var bob=busMoving?Math.abs(Math.sin(ph))*(limp?2.2:3.1):Math.sin(animT*1.9+p.phase)*0.8;
+  var slump=limp?5:2.4;
+  ctx.save();ctx.scale(face,1);
+  var hipY=-79+bob,shY=-120+bob,lean=slump+(busMoving?3.4:0)+sway*0.4;
+  var headX=lean+3+sway*0.5,headY=shY-16.5;
+  // legs: far then near, feet planted by cycle phase
+  var feet;
+  if(busMoving){
+   var amp=limp?21:26;
+   feet=[0,1].map(function(i){
+    var a=ph+i*Math.PI;
+    var lift=Math.max(0,Math.sin(a+Math.PI*0.52))*(limp&&i===1?4.5:9.5);
+    return {x:Math.sin(a)*amp+(i?3:-3),y:-lift,pitch:footPitch(a)};
+   });
+  }else{
+   feet=[{x:-11+sway*0.5,y:0,pitch:0},{x:13+sway*0.5,y:0,pitch:0}];
+  }
+  legStand(p,-5.5*b,hipY+3,feet[0].x,feet[0].y,true,false,feet[0].pitch);
+  // far arm swings opposite the far leg (contralateral), or hangs when idle
+  var farHand=busMoving?{x:-13-Math.sin(ph)*13,y:hipY+16}:{x:-17+sway,y:hipY+15};
+  armStand(p,lean-11*b,shY+7,farHand.x,farHand.y,true,false);
+  torsoStand(p,hipY,shY,lean,false);
+  legStand(p,5.5*b,hipY+3,feet[1].x,feet[1].y,false,false,feet[1].pitch);
+  if(p.outfit===3){ // skirt hem over the near thigh top
+   ctx.fillStyle=shade(p.cloth,-20);
+   ctx.beginPath();
+   ctx.moveTo(lean-15*b,hipY-12);
+   ctx.quadraticCurveTo(lean,hipY-6,lean+15*b,hipY-12);
+   ctx.quadraticCurveTo(lean+19*b,hipY+14,lean+15*b,hipY+26);
+   ctx.quadraticCurveTo(lean,hipY+32,lean-15*b,hipY+26);
+   ctx.quadraticCurveTo(lean-19*b,hipY+12,lean-15*b,hipY-12);
+   ctx.closePath();ctx.fill();
+  }
+  // neck + head
+  seg(headX-2,headY+9,lean+2,shY+4,10.5,12,shade(p.skin,-22),0.06);
+  var fo=patientFaceOpts(p,v,pale);
+  fo.tilt=limp?0.24:0.1;fo.look=busMoving?0.4:1.1;
+  fo.view=busMoving?"profile":"threequarter"; // profile only while actually walking
+  drawHeadStand(headX,headY,p,fo);
+  if(limp){ // bloody sleeve pressed to the forehead
+   var el2=armStand(p,lean+11*b,shY+7,headX+9,headY-4,false,false);
+   ctx.fillStyle="rgba(140,18,30,.8)";
+   ctx.beginPath();ctx.ellipse(headX+8,headY-5,5.4,4.2,0.5,0,6.29);ctx.fill();
+  }else{ // sling with the cradled wrist held still
+   poly([[lean-13*b,shY+2],[lean+15*b,shY+30],[lean+11*b,hipY+2],[lean-7*b,hipY-2]],
+        shade(p.blanket,14));
+   ctx.strokeStyle=shade(p.blanket,-30);ctx.lineWidth=1.8;
+   ctx.beginPath();ctx.moveTo(lean-13*b,shY+2);ctx.lineTo(lean+11*b,hipY+2);ctx.stroke();
+   foldLines([[lean-6,shY+22,lean+2,shY+32,lean+8,hipY-4]],"rgba(5,10,18,1)",0.3);
+   seg(lean+12*b,shY+8,lean+15*b,shY+30,12*b,9.4*b,p.cloth,0.12);
+   seg(lean+15*b,shY+30,lean+3,hipY-4,8.8*b,6.4*b,p.skin,0.12);
+   drawHand(lean+1,hipY-4,2.7,p.skin,false,0.94);
+   ctx.fillStyle="rgba(232,238,244,.92)";rr(lean+4,hipY-11,9,7,2);ctx.fill(); // wrist wrap
+  }
+  ctx.restore();
+ }else{
+  /* ---- on the stretcher ---- */
+  if(p.arch.bleeding){
+   var bp=p.blood;
+   ellipse(-2,6,42*bp,9.5*bp,"rgba(128,10,22,.8)");
+   ellipse(28,9,25*bp,6.4*bp,"rgba(96,6,16,.66)");
+   ellipse(-16,3,15*bp,3.6*bp,"rgba(196,44,58,.5)");
+  }
+  if(p.treated.iv&&!covered){ // IV pole + bag behind the head
+   ctx.strokeStyle="#8fa6b8";ctx.lineWidth=3;ctx.lineCap="round";
+   ctx.beginPath();ctx.moveTo(-102,-4);ctx.lineTo(-102,-106);ctx.lineTo(-85,-106);ctx.stroke();
+   ctx.fillStyle="rgba(196,228,250,.94)";rr(-94,-106,18,28,5);ctx.fill();
+   ctx.fillStyle="rgba(120,190,235,.85)";rr(-94,-90,18,12,4);ctx.fill();
+   ctx.fillStyle="rgba(255,255,255,.5)";rr(-91,-103,4,20,2);ctx.fill();
+   ctx.strokeStyle="rgba(90,120,150,.7)";ctx.lineWidth=1.6;rr(-94,-106,18,28,5);ctx.stroke();
+  }
+  if(p.treated.airway&&!covered){ // O2 tank beside the stretcher
+   var tg=vgrad(-54,0,[[0,"#46a868"],[1,"#1d5a37"]]);
+   ctx.fillStyle=tg;rr(-114,-52,17,48,8);ctx.fill();
+   ctx.fillStyle="#c8d4de";rr(-109,-60,7,9,2);ctx.fill();
+   ctx.fillStyle="rgba(255,255,255,.24)";rr(-112,-50,4.6,42,2);ctx.fill();
+   ctx.fillStyle="rgba(8,20,14,.4)";ctx.fillRect(-114,-30,17,4);
+  }
+  // stretcher: X-frame, wheels, rails, mattress, pillow
+  ctx.strokeStyle="#5d7186";ctx.lineWidth=4.4;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(-58,-12);ctx.lineTo(48,-2);ctx.moveTo(48,-12);ctx.lineTo(-58,-2);ctx.stroke();
+  ctx.strokeStyle="#43576c";ctx.lineWidth=3.4;
+  ctx.beginPath();ctx.moveTo(-70,-14);ctx.lineTo(-70,-3);ctx.moveTo(66,-14);ctx.lineTo(66,-3);ctx.stroke();
+  ctx.fillStyle="#141c26";
+  ctx.beginPath();ctx.arc(-52,1,6.4,0,6.29);ctx.arc(44,1,6.4,0,6.29);ctx.fill();
+  ctx.fillStyle="#7d90a4";
+  ctx.beginPath();ctx.arc(-52,1,2.4,0,6.29);ctx.arc(44,1,2.4,0,6.29);ctx.fill();
+  ctx.fillStyle="#31465e";rr(-94,-19,190,11,5);ctx.fill();
+  ctx.fillStyle="#5b7a99";rr(-94,-19,190,4.2,2);ctx.fill();
+  ctx.fillStyle="#d7dee6";rr(-92,-27,186,10,5);ctx.fill();
+  ctx.fillStyle="rgba(90,115,140,.35)";rr(-92,-21,186,4,2);ctx.fill();
+  ctx.fillStyle="#eef2f6";rr(-94,-39,42,16,7);ctx.fill();
+  ctx.fillStyle="rgba(120,145,170,.32)";rr(-94,-29,42,5,2);ctx.fill();
+  foldLines([[-88,-36,-76,-33,-64,-36]],"rgba(110,135,160,1)",0.5);
+  if(covered){ // sheet over the whole body, following its contours
+   var sheetG=vgrad(-54,-16,[[0,"#8796a2"],[0.55,"#677683"],[1,"#46525e"]]);
+   ctx.beginPath();
+   ctx.moveTo(-92,-24);
+   ctx.quadraticCurveTo(-94,-44,-81,-49);          // head mound
+   ctx.quadraticCurveTo(-68,-53,-58,-46);          // neck dip
+   ctx.quadraticCurveTo(-36,-52,-14,-47);          // chest
+   ctx.quadraticCurveTo(8,-44,26,-40);             // hips
+   ctx.quadraticCurveTo(52,-38,72,-35);            // legs
+   ctx.quadraticCurveTo(86,-40,92,-34);            // feet bump
+   ctx.quadraticCurveTo(95,-28,94,-19);
+   ctx.lineTo(-92,-19);ctx.closePath();
+   ctx.fillStyle=sheetG;ctx.fill();
+   foldLines([
+    [-72,-47,-68,-34,-72,-21],[-52,-45,-47,-33,-51,-21],
+    [-30,-49,-24,-35,-28,-21],[2,-44,8,-33,4,-21],
+    [34,-40,40,-31,36,-21],[62,-37,67,-29,64,-21],[84,-36,87,-28,85,-21]
+   ],"rgba(20,30,40,1)",0.46);
+   ctx.strokeStyle="rgba(20,30,40,.5)";ctx.lineWidth=1.8;
+   ctx.beginPath();ctx.moveTo(-90,-23);ctx.lineTo(92,-23);ctx.stroke();
+   ctx.strokeStyle="rgba(255,255,255,.3)";ctx.lineWidth=2.2;ctx.lineCap="round";
+   ctx.beginPath();ctx.moveTo(-84,-48);
+   ctx.quadraticCurveTo(-40,-56,20,-44);ctx.quadraticCurveTo(60,-39,88,-31);ctx.stroke();
+  }else{
+   var cprDip=(G.cpr&&G.cpr.p===p)?(Math.sin(animT*11.5)*0.5+0.5)*4.2:0;
+   var rise=breath*2.7-cprDip;
+   var restless=(v.pain>=7&&/Alert/.test(v.conscious)&&!p.treated.pain&&!REDUCED)?
+     Math.sin(animT*2.3+p.phase):0;
+   var chestTop=-45-10*b-rise;
+   var pants=p.outfit===3?"#2e2a33":p.pants;
+   var legTreat=p.treated.tourniquet&&p.key==="bleedLeg"||p.treated.splint&&p.key==="splintLeg";
+   var blanketOn=p.blanketUp||Object.keys(p.treated).length>0;
+   // far leg (darker, behind)
+   seg(12,-40,50,-42+restless*1.6,16.6*b,12.4*b,shade(pants,-28),0.05);
+   seg(50,-42+restless*1.6,85,-36,11.8*b,8*b,shade(pants,-28),0.05);
+   drawShoe(88,-37,-1.15,shade(p.shoe,-24),false,1.12);
+   // far arm across the chest, mostly behind the torso
+   seg(-44,-46,-26,-52-rise*0.5,11.6*b,9*b,shade(p.cloth,-34),0.05);
+   drawHand(-14,-50-rise*0.5,0.5,skinCol,false,0.9);
+   // blanket over the legs (folded back when a leg treatment must show)
+   if(blanketOn){
+    var bx=Object.keys(p.treated).length>0?-8:24;
+    var blG=vgrad(-52,-16,[[0,shade(p.blanket,48)],[0.55,p.blanket],[1,shade(p.blanket,-46)]]);
+    ctx.beginPath();
+    if(legTreat){ // draped behind the treated near leg
+     ctx.moveTo(2,-30);
+     ctx.quadraticCurveTo(30,-47,58,-44);
+     ctx.quadraticCurveTo(86,-41,94,-31);
+     ctx.lineTo(94,-19);ctx.lineTo(2,-19);ctx.closePath();
+    }else{
+     ctx.moveTo(bx,-22);
+     ctx.quadraticCurveTo(bx+2,-38,bx+14,-44-rise*0.3);
+     ctx.quadraticCurveTo(24,-46,34,-45);
+     ctx.quadraticCurveTo(54,-44,66,-40);       // knee bump
+     ctx.quadraticCurveTo(84,-38,93,-32);       // feet bump
+     ctx.lineTo(94,-19);ctx.lineTo(bx,-19);ctx.closePath();
+    }
+    ctx.fillStyle=blG;ctx.fill();
+    foldLines([
+     [bx+16,-42,bx+22,-32,bx+18,-21],[44,-43,50,-32,46,-21],
+     [70,-39,75,-30,72,-21]
+    ],"rgba(5,10,18,1)",0.32);
+    ctx.strokeStyle="rgba(255,255,255,.3)";ctx.lineWidth=2.2;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(bx+4,-40);
+    ctx.quadraticCurveTo(40,-46,68,-40);ctx.quadraticCurveTo(84,-37,91,-31);ctx.stroke();
+    ctx.fillStyle=shade(p.blanket,-34); // folded hem
+    ctx.fillRect(bx,-24,94-bx,4.6);
+    if(!legTreat){ // turned-down top fold
+     ctx.fillStyle=shade(p.blanket,30);
+     poly([[bx+2,-24],[bx+15,-43],[bx+24,-42],[bx+13,-23]],shade(p.blanket,30));
+     ctx.strokeStyle="rgba(5,10,18,.3)";ctx.lineWidth=1.5;
+     ctx.beginPath();ctx.moveTo(bx+15,-43);ctx.lineTo(bx+13,-23);ctx.stroke();
+    }
+   }
+   // near leg over / beside the blanket
+   var kneeY=-29+restless*2.4,ankleY=-24;
+   if(p.key==="splintLeg"&&!p.treated.splint){kneeY=-36;ankleY=-17} // deformity
+   if(!blanketOn||legTreat){
+    seg(16,-29,54,kneeY,17*b,12.8*b,pants,0.13);
+    seg(54,kneeY,89,ankleY,12.2*b,8.2*b,pants,0.13);
+    ctx.strokeStyle="rgba(255,255,255,.13)";ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.moveTo(20,-36);ctx.quadraticCurveTo(52,kneeY-5,84,ankleY-4);ctx.stroke();
+    if(p.key==="bleedLeg"){ // soaked thigh
+     ctx.fillStyle=p.treated.tourniquet?"rgba(96,12,22,.72)":"rgba(140,16,30,.85)";
+     ctx.beginPath();ctx.ellipse(36,-33,15*b,8.4*b,0.1,0,6.29);ctx.fill();
+    }
+    drawShoe(92,ankleY-1,-1.25,p.shoe,false,1.16);
+   }else{
+    drawShoe(92,-31,-1.25,p.shoe,false,1.16); // toes out from under the blanket
+   }
+   if(p.treated.splint&&p.key==="splintLeg"){ // boards + straps along the shin
+    ctx.save();ctx.translate(52,kneeY);ctx.rotate(Math.atan2(ankleY-kneeY,36));
+    ctx.fillStyle="#c8a165";rr(-3,-10.5,42,6.4,3);ctx.fill();rr(-3,4.4,42,6.4,3);ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.25)";rr(-3,-10.5,42,2.2,1);ctx.fill();
+    ctx.fillStyle="rgba(70,48,22,.8)";ctx.fillRect(6,-10.5,5.4,21.3);ctx.fillRect(27,-10.5,5.4,21.3);
+    ctx.restore();
+   }
+   if(p.treated.tourniquet&&p.key==="bleedLeg"){
+    ctx.save();ctx.translate(31,-32.4);ctx.rotate(0.06);
+    ctx.fillStyle="#f59e0b";rr(-6,-11,12,22,3.4);ctx.fill();
+    ctx.strokeStyle="rgba(0,0,0,.35)";ctx.lineWidth=1.6;rr(-6,-11,12,22,3.4);ctx.stroke();
+    ctx.fillStyle="#92400e";rr(-2.6,-16.5,5.2,10,2);ctx.fill();
+    ctx.restore();
+   }
+   // torso: shoulders, breathing chest, belly, hips
+   var torG=vgrad(chestTop,-20,[[0,shade(p.cloth,38)],[0.55,p.cloth],[1,shade(p.cloth,-46)]]);
+   ctx.beginPath();
+   ctx.moveTo(-50,chestTop+1);                       // far shoulder
+   ctx.quadraticCurveTo(-26,chestTop-2-rise*0.5,-4,-48-rise*0.5); // chest top edge
+   ctx.quadraticCurveTo(10,-45,19,-41);              // far hip
+   ctx.quadraticCurveTo(26,-34,23,-27);              // hip end
+   ctx.quadraticCurveTo(4,-22.4,-16,-23.4);          // near edge, waist rise
+   ctx.quadraticCurveTo(-34,-24,-42,-26);            // near shoulder
+   ctx.quadraticCurveTo(-50,-34,-50,chestTop+1);     // shoulder diagonal
+   ctx.closePath();ctx.fillStyle=torG;ctx.fill();
+   // shoulder caps + chest light plane
+   ctx.fillStyle=shade(p.cloth,20);
+   ctx.beginPath();ctx.ellipse(-44,chestTop+6,10*b,7*b,0.5,0,6.29);ctx.fill();
+   ctx.fillStyle=shade(p.cloth,-14);
+   ctx.beginPath();ctx.ellipse(-40,-29,10.4*b,7.4*b,0.45,0,6.29);ctx.fill();
+   ctx.fillStyle="rgba(255,255,255,.13)";
+   ctx.beginPath();ctx.ellipse(-24,-43-rise*0.5,16*b,5.6,0.06,0,6.29);ctx.fill();
+   ctx.fillStyle="rgba(5,10,18,.2)";
+   ctx.beginPath();ctx.ellipse(2,-27,15*b,4.6,0.05,0,6.29);ctx.fill();
+   foldLines([
+    [-40,-44-rise,-34,-34,-38,-25],[-14,-47-rise*0.6,-8,-35,-12,-24],
+    [8,-42,13,-33,9,-25]
+   ],"rgba(5,10,18,1)",0.3);
+   // outfit detail along the front of the body
+   ctx.strokeStyle="rgba(8,14,22,.5)";ctx.lineWidth=2;ctx.lineCap="round";
+   if(p.outfit===0||p.outfit===2){
+    ctx.strokeStyle="rgba(214,230,242,.42)";ctx.lineWidth=1.9;
+    ctx.beginPath();ctx.moveTo(-46,-39-rise*0.6);
+    ctx.quadraticCurveTo(-20,-39-rise*0.4,14,-33);ctx.stroke();
+    ctx.strokeStyle="rgba(8,14,22,.5)";ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.moveTo(-38,-50-rise*0.6);ctx.quadraticCurveTo(-34,-38,-37,-26);
+    ctx.moveTo(6,-45);ctx.quadraticCurveTo(10,-36,7,-26);ctx.stroke();
+    poly([[-52,-46-rise*0.6],[-41,-37-rise*0.6],[-44,-50-rise*0.6]],shade(p.cloth,26));
+    poly([[-50,-30],[-41,-37-rise*0.6],[-38,-27]],shade(p.cloth,-6));
+    ctx.fillStyle="rgba(8,14,22,.35)";rr(-26,-46-rise*0.5,11,7,2);ctx.fill();
+   }else if(p.outfit===1){
+    ctx.strokeStyle="rgba(240,244,248,.7)";ctx.lineWidth=1.7;
+    ctx.beginPath();ctx.moveTo(-44,-42-rise*0.6);ctx.quadraticCurveTo(-36,-38,-30,-39);
+    ctx.moveTo(-45,-38-rise*0.6);ctx.quadraticCurveTo(-37,-34,-31,-35);ctx.stroke();
+   }else if(p.outfit===3){
+    ctx.fillStyle=skinCol;
+    poly([[-52,-42-rise*0.6],[-38,-46-rise*0.6],[-40,-34]],skinCol);
+   }else{
+    ctx.strokeStyle="rgba(255,255,255,.12)";ctx.lineWidth=1.4;
+    for(var ri=0;ri<3;ri++){
+     ctx.beginPath();ctx.moveTo(-42+ri*16,-46-rise*0.6);
+     ctx.quadraticCurveTo(-36+ri*16,-36,-40+ri*16,-26);ctx.stroke();
+    }
+   }
+   if(p.key==="chest"||p.key==="abdomen"){ // bruising / bloodied patch
+    ctx.fillStyle=p.key==="chest"?"rgba(96,64,130,.36)":"rgba(128,16,28,.55)";
+    ctx.beginPath();ctx.ellipse(p.key==="chest"?-24:-2,-40-rise*0.4,12*b,8*b,0.25,0,6.29);ctx.fill();
+   }
+   // restraint straps over blanket / hips
+   ctx.fillStyle="rgba(18,26,36,.58)";
+   ctx.save();ctx.translate(-16,-37);ctx.rotate(0.1);ctx.fillRect(-3.4,-13,6.8,26);ctx.restore();
+   ctx.save();ctx.translate(42,-32);ctx.rotate(0.08);ctx.fillRect(-3.4,-11,6.8,22);ctx.restore();
+   ctx.fillStyle="#aebfcf";rr(-18.4,-34,5.4,5.6,1.6);ctx.fill();rr(39.6,-29,5.4,5.6,1.6);ctx.fill();
+   // neck + head (tilted back for arrest / airway)
+   seg(-62,-37,-47,-40-rise*0.5,12.6,14.6,shade(skinCol,-24),0.07);
+   var fo=patientFaceOpts(p,v,pale);
+   fo.mask=!!p.treated.airway;
+   fo.tilt=(p.arch.arrest&&!p.rosc)?-0.2:(restless*0.05);
+   drawHeadLying(-71,-41-rise*0.35,p,fo);
+   if(p.treated.airway){ // tubing from mask to tank
+    ctx.strokeStyle="rgba(170,222,246,.75)";ctx.lineWidth=2.6;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(-64,-31-rise*0.35);
+    ctx.quadraticCurveTo(-88,-14,-104,-30);ctx.quadraticCurveTo(-108,-44,-106,-54);ctx.stroke();
+   }
+   /* near arm, posed by condition */
+   var S={x:-41,y:-30-rise*0.4},E,W,handAng=0.4;
+   if(p.key==="chest"){E={x:-29,y:-17};W={x:-26+restless*2,y:-43-rise};handAng=-1.5}
+   else if(p.key==="abdomen"){E={x:-24,y:-17};W={x:-3+restless*2,y:-36};handAng=-0.7}
+   else if(p.key==="bleedArm"){E={x:-33,y:-16};W={x:-21,y:-7};handAng=1.2}
+   else if(p.key==="fractureArm"){E={x:-16,y:-20};W={x:-30,y:-38-rise*0.5};handAng=2.6}
+   else if(fo.eyes==="closed"){E={x:-35,y:-16};W={x:-24,y:-6.5};handAng=1.1}
+   else if(p.key==="shock"){E={x:-26,y:-18};W={x:-7,y:-32};handAng=-0.4}
+   else{E={x:-27,y:-18};W={x:-12+restless*2.4,y:-30};handAng=-0.25}
+   var sleeve=p.cloth;
+   seg(S.x,S.y,E.x,E.y,14.6*b,11.2*b,sleeve,0.14);
+   var foreSkin=(p.outfit===2||p.outfit===3);
+   var foreCol=foreSkin?skinCol:sleeve;
+   seg(E.x,E.y,W.x,W.y,10.6*b,7.6*b,foreCol,0.14);
+   if(p.key==="bleedArm"){
+    ctx.strokeStyle=p.treated.tourniquet?"rgba(110,18,28,.75)":"rgba(158,18,34,.9)";
+    ctx.lineCap="round";
+    [[0.16,0.96,4.6],[0.4,1,3],[0.05,0.7,2.4]].forEach(function(st2){
+     ctx.lineWidth=st2[2];
+     ctx.beginPath();
+     ctx.moveTo(E.x+(W.x-E.x)*st2[0],E.y+(W.y-E.y)*st2[0]-2);
+     ctx.lineTo(E.x+(W.x-E.x)*st2[1],E.y+(W.y-E.y)*st2[1]-1.4);ctx.stroke();
+    });
+   }
+   if(p.key==="bleedArm"&&!p.treated.tourniquet){ // blood running off the hand
+    ctx.fillStyle="rgba(196,24,40,.94)";
+    ctx.beginPath();ctx.arc(W.x+3,W.y+4+Math.sin(animT*9+p.phase)*2.4,3.4,0,6.29);ctx.fill();
+    glowDot(W.x+3,W.y+4,13,"200,30,45",0.4);
+   }
+   if(p.treated.tourniquet&&p.key==="bleedArm"){
+    var ta=Math.atan2(E.y-S.y,E.x-S.x);
+    ctx.save();ctx.translate(S.x+(E.x-S.x)*0.55,S.y+(E.y-S.y)*0.55);ctx.rotate(ta);
+    ctx.fillStyle="#f59e0b";rr(-5.4,-9.6,10.8,19.2,3.2);ctx.fill();
+    ctx.strokeStyle="rgba(0,0,0,.35)";ctx.lineWidth=1.5;rr(-5.4,-9.6,10.8,19.2,3.2);ctx.stroke();
+    ctx.fillStyle="#92400e";rr(-2.4,-15,4.8,9,2);ctx.fill();
+    ctx.restore();
+   }
+   if(p.treated.splint&&p.key==="fractureArm"){
+    var sa=Math.atan2(W.y-E.y,W.x-E.x);
+    ctx.save();ctx.translate(E.x,E.y);ctx.rotate(sa);
+    ctx.fillStyle="#c8a165";rr(-2,-8.6,30,5.6,2.6);ctx.fill();rr(-2,3.4,30,5.6,2.6);ctx.fill();
+    ctx.fillStyle="rgba(70,48,22,.8)";ctx.fillRect(4,-8.6,4.8,17.6);ctx.fillRect(20,-8.6,4.8,17.6);
+    ctx.restore();
+   }
+   drawHand(W.x,W.y,handAng,skinCol,false,1);
+   if(p.treated.iv){ // line actually running to this arm
+    ctx.strokeStyle="rgba(205,232,250,.85)";ctx.lineWidth=2;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(-85,-78);
+    ctx.quadraticCurveTo(-62,-52,W.x-4,W.y-3);ctx.stroke();
+    ctx.fillStyle="rgba(240,246,250,.95)";rr(W.x-7,W.y-6.4,8.4,5,1.6);ctx.fill();
+    ctx.fillStyle="#7fb6d9";ctx.beginPath();ctx.arc(W.x-2.8,W.y-3.9,1.7,0,6.29);ctx.fill();
+   }
+   if(pale>0.3){ // cold sweat sheen on the chest
+    ctx.fillStyle="rgba(226,240,250,"+(pale*0.32)+")";
+    ctx.beginPath();ctx.ellipse(-28,chestTop+6,13*b,4.6,0.08,0,6.29);ctx.fill();
+   }
+  }
+ }
+ // triage tag card hanging clear of the face
+ if(p.tagged){
+  var tc={RED:"#e02030",YELLOW:"#e8a00c",GREEN:"#1faa55",BLACK:"#26262c"}[p.tagged];
+  var tagX=walkingPose?14:-58,tagY=walkingPose?-72:-15;
+  var swing=REDUCED?0:Math.sin(animT*2.6+p.phase)*0.14;
+  ctx.save();ctx.translate(tagX,tagY);ctx.rotate(swing);
+  ctx.strokeStyle="rgba(220,235,248,.75)";ctx.lineWidth=1.7;
+  ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(0,0);ctx.stroke();
+  ctx.fillStyle=tc;rr(-6.6,0,13.2,17.4,3);ctx.fill();
+  ctx.strokeStyle="rgba(255,255,255,.75)";ctx.lineWidth=1.3;rr(-6.6,0,13.2,17.4,3);ctx.stroke();
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(0,3.9,1.9,0,6.29);ctx.fill();
+  ctx.fillRect(-3.9,8.6,7.8,2.3);ctx.fillRect(-3.9,12.5,7.8,2.3);
+  ctx.restore();
+ }
+ // strobe rim along the top contour facing the ambulance
+ var st=strobe(),ap=ambPresent();
+ if(ap>0.03){
+  ctx.strokeStyle="rgba("+st.rgb+","+(0.42*st.inten*ap)+")";
+  ctx.lineWidth=2.6;ctx.lineCap="round";
+  ctx.beginPath();
+  if(walkingPose){var rsgn=busMoving?-1:1;ctx.moveTo(13*rsgn,-128);ctx.quadraticCurveTo(21*rsgn,-96,15*rsgn,-64)}
+  else{ctx.moveTo(-80,-52);ctx.quadraticCurveTo(-30,-58,26,-43);ctx.quadraticCurveTo(64,-39,90,-31)}
+  ctx.stroke();
+ }
+ ctx.restore();
+ if(!covered&&v.rr>0){
+  if(walkingPose)breathVapor(x+(busMoving?-15:15)*s,y-131*s,0.95*s,p.phase);
+  else breathVapor(x-60*s,y-52*s,0.95*s,p.phase);
+ }
+ // label pill (unscaled text, always readable)
+ var label=p.assessed?p.name:"Unassessed";
+ if(p.tagged)label+=" · "+p.tagged;
+ ctx.font="600 13.5px Barlow";ctx.textAlign="center";
+ var tw=ctx.measureText(label).width+24;
+ var ly=y-(walkingPose?170:86)*s;
+ ctx.fillStyle="rgba(3,10,20,.55)";rr(x-tw/2+2,ly-10,tw,22,11);ctx.fill();
+ ctx.fillStyle="rgba(6,17,30,.9)";rr(x-tw/2,ly-12,tw,22,11);ctx.fill();
+ ctx.strokeStyle=selected?"#38d6e8":(p.tagged?{RED:"#e02030",YELLOW:"#e8a00c",GREEN:"#1faa55",BLACK:"#777"}[p.tagged]:"rgba(120,160,195,.6)");
+ ctx.lineWidth=selected?2.2:1.5;rr(x-tw/2,ly-12,tw,22,11);ctx.stroke();
+ ctx.fillStyle="#eef6fd";ctx.fillText(label,x,ly+3.4);
+ if(act&&act.started){
+  ctx.fillStyle="rgba(6,17,30,.85)";rr(x-tw/2,ly+13,tw,6,3);ctx.fill();
+  ctx.fillStyle="#38d6e8";rr(x-tw/2+1,ly+14,(tw-2)*prog,4,2);ctx.fill();
+ }
+ if(!p.assessed&&!p.resolved){
+  var bob2=REDUCED?0:Math.sin(animT*4+p.phase)*3;
+  glowDot(x+tw/2+5,ly-13+bob2,17,"255,181,46",0.5);
+  ctx.fillStyle="#ffb52e";ctx.beginPath();ctx.arc(x+tw/2+5,ly-13+bob2,10.5,0,6.29);ctx.fill();
+  ctx.strokeStyle="rgba(255,255,255,.8)";ctx.lineWidth=1.6;ctx.stroke();
+  ctx.fillStyle="#231600";ctx.font="700 14px Barlow";ctx.fillText("?",x+tw/2+5,ly-8+bob2);
+ }else if(crit){
+  var on=REDUCED||Math.sin(animT*8)>0;
+  glowDot(x+tw/2+5,ly-13,19,"255,70,85",on?0.65:0.25);
+  ctx.fillStyle=on?"#ff4655":"#7a1220";
+  ctx.beginPath();ctx.arc(x+tw/2+5,ly-13,10.5,0,6.29);ctx.fill();
+  ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=1.6;ctx.stroke();
+  ctx.fillStyle="#fff";ctx.font="700 14px Barlow";ctx.fillText("!",x+tw/2+5,ly-8);
+ }
+}
+var MEDIC_LOOK={skin:"#d99e6f",hair:"#2c1e14",hairStyle:5,age:34,beard:false,
+ build:1,outfit:0,cloth:"#c6e23a",pants:"#22344a",shoe:"#161e28",phase:0.37};
+function drawMedic(){
+ var m=G.medic;
+ var s=medicScale(m.y);
+ var action=G.cpr?{type:"cpr",p:G.cpr.p,treatId:"cpr"}:G.action;
+ var escort=!!action&&(action.type==="load"||action.type==="bus");
+ var working=!!action&&(!m.moving||escort);
+ var kneelType=working&&(action.type==="assess"||action.type==="treat"||action.type==="cpr")&&!(action.p&&action.p.arch.walking);
+ m.poseK=(m.poseK||0)+(((kneelType)?1:0)-(m.poseK||0))*0.14;
+ var k=m.poseK;
+ var isCpr=working&&action.type==="cpr";
+ var comp=isCpr?(Math.sin(animT*11.5)*0.5+0.5):0;
+ var ph=m.walkPh||0;
+ var bob=m.moving?Math.abs(Math.sin(ph))*3.2:Math.sin(animT*1.9)*0.8;
+ /* where the hands need to be, in world space */
+ var target=null,target2=null,prop=null;
+ if(working&&action.p){
+  var p=action.p,lp=null;
+  if(action.type==="assess"){lp=p.arch.walking?[2,-80]:[-16,-15];prop="penlight"}
+  else if(action.type==="cpr"){lp=[-27,-53]}
+  else if(action.type==="load"){lp=[-94,-22]} // hands on the head-end rail, pushing
+  else if(action.type==="bus"){lp=[14,-82]} // hand at their back, walking them out
+  else if(action.type==="treat"){
+   if(action.treatId==="airway"){lp=[-71,-45];prop="mask"}
+   else if(action.treatId==="tourniquet"){lp=p.key==="bleedLeg"?[31,-41]:[-40,-29];prop="windlass"}
+   else if(action.treatId==="splint"){lp=p.key==="fractureArm"?[-24,-35]:[63,-37];prop="splint"}
+   else if(action.treatId==="iv"){lp=[-15,-16];prop="ivbag"}
+   else if(action.treatId==="pain"){lp=[-42,-37];prop="syringe"}
+  }
+  if(lp){
+   /* escort actions: hands track the patient's interpolated position,
+      the same one drawPatient renders — not their original spot */
+   var pp={x:p.x,y:p.y,s:p.s};
+   if(escort&&action.started){
+    var pr=clamp(action.t/action.dur,0,1),ea=pr*pr*(3-2*pr);
+    if(action.type==="load"){pp.x=p.x+(738-p.x)*ea;pp.y=p.y+(472-p.y)*ea;pp.s=p.s*(1-0.13*ea)}
+    else{pp.x=p.x+(-70-p.x)*ea;pp.y=p.y+(548-p.y)*ea*0.55;pp.s=p.s*(1-0.22*ea)}
+   }
+   target={x:pp.x+lp[0]*pp.s,y:pp.y+lp[1]*pp.s};
+  }
+ }else if(working&&action.type==="restock"){
+  target={x:796,y:398};prop="supplies";
+ }
+ var face=m.face||1;
+ if(!working&&!m.moving&&G.selected&&!G.selected.gone)
+  face=G.selected.x<m.x-8?-1:(G.selected.x>m.x+8?1:face);
+ if(working&&target){
+  if(target.x<m.x-8)face=-1;else if(target.x>m.x+8)face=1;
+ }
+ /* view follows travel: profile sideways, front toward camera, back away;
+    standing/kneeling she is three-quarter, turned to the patient */
+ var view=m.moving?(m.view||"side"):"threequarter";
+ if(view==="front"||view==="back")face=1;
+ var hipY=(-80+bob)*(1-k)+(-54)*k+(isCpr?comp*3.4:0);
+ var shY=(-121+bob)*(1-k)+(-95)*k+(isCpr?comp*4.6:0);
+ var lean=(m.moving?4.4:1.2)*(1-k)+(isCpr?33:18)*k;
+ if(working&&action.type==="load")lean=12;
+ if(working&&action.type==="bus")lean=7;
+ var headX=(view==="front"||view==="back")?lean+1:lean+3.4,headY=shY-16.4;
+ function toLocal(wx,wy){return {x:face*(wx-m.x)/s,y:(wy-m.y)/s}}
+ var handNear,handFar;
+ if(working&&target){
+  var tl=toLocal(target.x,target.y);
+  handNear={x:tl.x,y:tl.y};
+  if(action.type==="cpr")handFar={x:tl.x-3,y:tl.y-4.4};
+  else if(prop==="ivbag")handFar={x:tl.x-4,y:tl.y-34};
+  else if(prop==="penlight")handFar={x:lean+20,y:hipY+6};
+  else if(action.type==="bus")handFar={x:-14,y:hipY+14};
+  else if(action.type==="restock")handFar={x:tl.x-16,y:tl.y+30};
+  else handFar={x:tl.x-7.5,y:tl.y+3.4};
+ }else if(m.moving&&(view==="front"||view==="back")){
+  handNear={x:lean+18.5,y:hipY+19+Math.sin(ph)*5.5};
+  handFar={x:lean-18.5,y:hipY+19-Math.sin(ph)*5.5};
+ }else if(m.moving){
+  handNear={x:lean+3+Math.sin(ph)*13.5,y:hipY+15};
+  handFar={x:lean-3-Math.sin(ph)*13.5,y:hipY+15};
+ }else{
+  handNear={x:lean+18.5,y:hipY+22+Math.sin(animT*1.9)*1.1};
+  handFar={x:lean-18.5,y:hipY+22-Math.sin(animT*1.9)*1.1};
+ }
+ ctx.save();ctx.translate(m.x,m.y);ctx.scale(face*s,s);
+ ellipse(0,5,34,8.6,"rgba(0,0,0,.52)");
+ ellipse(0,9,26,5.4,"rgba(8,14,22,.38)");
+ ctx.fillStyle="rgba(150,190,225,.08)";rr(-30,9,60,8,4);ctx.fill();
+ var pants="#22344a",jacket="#c6e23a";
+ /* legs: walk cycle / idle stance / kneel, blended by k */
+ var feet,knees,depthWalk=m.moving&&(view==="front"||view==="back");
+ if(depthWalk){
+  feet=[0,1].map(function(i){
+   var a=ph+i*Math.PI,depth=Math.sin(a)*8.6;
+   var lift=Math.max(0,Math.cos(a))*4.6; // swing foot lifts as it comes through
+   return {x:i?12:-11,y:depth-lift,pitch:0,depth:depth};
+  });
+ }else if(m.moving){
+  feet=[0,1].map(function(i){
+   var a=ph+i*Math.PI;
+   return {x:Math.sin(a)*26+(i?3:-3),y:-Math.max(0,Math.sin(a+Math.PI*0.52))*9.5,pitch:footPitch(a)};
+  });
+ }else feet=[{x:-11,y:0,pitch:0},{x:13,y:0,pitch:0}];
+ var kneelFeet=[{x:-33,y:-3.4},{x:28,y:-1.4}];
+ var kneelKnees=[{x:-9,y:-6.5},{x:26,y:-41}];
+ feet=feet.map(function(f,i){
+  return {x:f.x*(1-k)+kneelFeet[i].x*k,y:f.y*(1-k)+kneelFeet[i].y*k,
+          pitch:(f.pitch||0)*(1-k),depth:f.depth||0};
+ });
+ knees=feet.map(function(f,i){
+  var hipX=i?6:-6;
+  if(depthWalk){ // knees point at the camera, slightly out
+   return {x:(hipX+f.x)/2+(i?2.4:-2.4),y:(hipY+3+f.y-4)/2+3.5};
+  }
+  var wk=ik(hipX,hipY+3,f.x,f.y-4,42,42,-1); // knee forward, toward facing
+  return {x:wk.ex*(1-k)+kneelKnees[i].x*k,y:wk.ey*(1-k)+kneelKnees[i].y*k};
+ });
+ [0,1].forEach(function(i){
+  var hipX=i?6:-6,col=i?pants:shade(pants,-26);
+  seg(hipX,hipY+3,knees[i].x,knees[i].y,16.6,12.2,col,i?0.12:0.05);
+  seg(knees[i].x,knees[i].y,feet[i].x,feet[i].y-4,11.8,8.2,col,i?0.12:0.05);
+  // reflective leg band + cargo pocket
+  var mx=(knees[i].x+feet[i].x)/2,my=(knees[i].y+feet[i].y-4)/2;
+  ctx.strokeStyle="rgba(232,242,248,.85)";ctx.lineWidth=3.2;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(mx-4.6,my);ctx.lineTo(mx+4.6,my);ctx.stroke();
+  if(i&&k<0.5){ctx.fillStyle=shade(pants,-18);rr(hipX+3,hipY+16,10,11,2);ctx.fill();
+   ctx.strokeStyle="rgba(5,10,18,.4)";ctx.lineWidth=1.4;rr(hipX+3,hipY+16,10,11,2);ctx.stroke()}
+  if(i===0&&k>0.45){ // knee pad on the ground
+   ctx.fillStyle="#141c26";
+   ctx.beginPath();ctx.ellipse(knees[0].x,knees[0].y,8.6,6.4,0.2,0,6.29);ctx.fill();
+  }
+  drawShoe(feet[i].x+1,feet[i].y-1.2,(i===0&&k>0.45)?2.92:feet[i].pitch,
+           "#161e28",true,1+(feet[i].depth||0)*0.016,depthWalk?0.62:1);
+ });
+ /* med backpack: slung behind in profile/front, centred on her back
+    when she walks away */
+ function drawBackpack(cx,cy,w2,rot){
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(rot);
+  var bpG=vgrad(-23,23,[[0,"#b02230"],[1,"#70141f"]]);
+  ctx.fillStyle=bpG;rr(-w2/2,-23,w2,46,8);ctx.fill();
+  ctx.fillStyle="#8e1b28";rr(-w2/2,-23,w2,12,7);ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,.2)";rr(-w2/2+3.5,-24,5,42,2.4);ctx.fill();
+  ctx.fillStyle="#fff";ctx.fillRect(-4.4,-6,8.8,3);ctx.fillRect(-1.5,-8.9,3,8.8);
+  ctx.fillStyle="rgba(10,16,24,.45)";rr(-8,10,15,11,3);ctx.fill();
+  ctx.restore();
+ }
+ if(view!=="back")drawBackpack(lean*0.55-13.5,(shY+hipY)/2+3,24,0.06+lean*0.006);
+ /* far arm (behind torso) */
+ function medicArm(shX,shY2,hand,far,bend){
+  var el=bend===0?{ex:(shX+hand.x)/2+(far?-4.5:4.5),ey:(shY2+hand.y)/2+2}
+                 :ik(shX,shY2,hand.x,hand.y,33,31,bend||1); // elbow back, never forward
+  var col=far?shade(jacket,-38):jacket;
+  seg(shX,shY2,el.ex,el.ey,14.2,11,col,far?0.05:0.15);
+  seg(el.ex,el.ey,hand.x,hand.y,10.4,7.8,col,far?0.05:0.15);
+  var mx=(el.ex+hand.x)/2,my=(el.ey+hand.y)/2;
+  var a=Math.atan2(hand.y-el.ey,hand.x-el.ex);
+  ctx.strokeStyle="rgba(238,246,250,.92)";ctx.lineWidth=3.6;ctx.lineCap="round";
+  ctx.beginPath();
+  ctx.moveTo(mx-Math.sin(a)*4.8,my+Math.cos(a)*4.8);
+  ctx.lineTo(mx+Math.sin(a)*4.8,my-Math.cos(a)*4.8);ctx.stroke();
+  drawHand(hand.x,hand.y,a,MEDIC_LOOK.skin,true,1);
+  return el;
+ }
+ medicArm(lean-10,shY+8,handFar,true,(view==="front"||view==="back")?0:1);
+ /* torso: hi-vis jacket over navy shirt */
+ var sh=19.6,wa=15.2,hp=16.8;
+ var leanB=lean*0.22;
+ function torsoPath(){
+  ctx.beginPath();
+  ctx.moveTo(lean-sh,shY+4);
+  ctx.quadraticCurveTo(lean-sh-2,shY+22,lean*0.62-wa,(shY+hipY)/2+4);
+  ctx.quadraticCurveTo(leanB-hp,hipY-4,leanB-hp+1,hipY+7);
+  ctx.quadraticCurveTo(leanB,hipY+12,leanB+hp-1,hipY+7);
+  ctx.quadraticCurveTo(leanB+hp,hipY-6,lean*0.62+wa,(shY+hipY)/2+2);
+  ctx.quadraticCurveTo(lean+sh+2,shY+20,lean+sh,shY+4);
+  ctx.quadraticCurveTo(lean+sh*0.45,shY-3,lean+3,shY+1);
+  ctx.quadraticCurveTo(lean-sh*0.5,shY-3,lean-sh,shY+4);
+  ctx.closePath();
+ }
+ var jg=vgrad(shY,hipY+10,[[0,"#d9ec58"],[0.5,"#b4d62c"],[1,"#7fa31c"]]);
+ torsoPath();ctx.fillStyle=jg;ctx.fill();
+ ctx.save();torsoPath();ctx.clip();
+ ctx.fillStyle="rgba(5,10,18,.24)"; // far-side shadow
+ ctx.fillRect(lean+wa*0.35,shY-4,hp,hipY-shY+18);
+ ctx.fillStyle="rgba(255,255,255,.16)";
+ ctx.beginPath();ctx.ellipse(lean-sh*0.44,shY+17,7.4,15,0.18,0,6.29);ctx.fill();
+ var st=strobe(),ap=ambPresent();
+ var bandA=0.82+0.18*st.inten*ap;
+ [shY+27,hipY-9].forEach(function(by){ // reflective bands catching the strobe
+  ctx.fillStyle="rgba(236,244,248,"+bandA+")";ctx.fillRect(lean*0.5-hp-3,by,hp*2+6,6.4);
+  ctx.fillStyle="rgba("+st.rgb+","+(0.34*st.inten*ap)+")";
+  ctx.fillRect(lean*0.5-hp-3,by,hp*2+6,6.4);
+  ctx.fillStyle="rgba(120,150,165,.55)";ctx.fillRect(lean*0.5-hp-3,by+5.2,hp*2+6,1.6);
+ });
+ ctx.restore();
+ foldLines([
+  [lean-wa*0.72,shY+14,lean-wa*0.58,(shY+hipY)/2,lean-wa*0.74,hipY-2],
+  [lean+wa*0.6,shY+14,lean+wa*0.74,(shY+hipY)/2,lean+wa*0.52,hipY-4]
+ ],"rgba(40,60,10,1)",0.34);
+ if(view==="back")drawBackpack(lean*0.55,(shY+hipY)/2+3,31,0);
+ if(view!=="back"){
+ // navy shirt V + red zipper + collar
+ poly([[lean-5,shY+1],[lean+9,shY+1],[lean+2,shY+17]],"#1d3550");
+ ctx.strokeStyle="#d92332";ctx.lineWidth=2.6;ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(lean+2,shY+15);ctx.lineTo(leanB+1,hipY+6);ctx.stroke();
+ ctx.fillStyle="#a8c92c";
+ poly([[lean-11,shY],[lean-4,shY+10],[lean-2,shY]],"#a8c92c");
+ poly([[lean+13,shY],[lean+6,shY+10],[lean+4,shY]],"#a8c92c");
+ // backpack straps
+ ctx.strokeStyle="rgba(24,34,46,.85)";ctx.lineWidth=4.6;
+ ctx.beginPath();ctx.moveTo(lean-13,shY+4);ctx.quadraticCurveTo(lean*0.6-15,(shY+hipY)/2,leanB-12,hipY+2);
+ ctx.moveTo(lean+14,shY+4);ctx.quadraticCurveTo(lean*0.6+16,(shY+hipY)/2,leanB+13,hipY+2);ctx.stroke();
+ // chest cross patch + name tape
+ ctx.fillStyle="#fff";rr(lean+7,shY+12,11,11,2.4);ctx.fill();
+ ctx.fillStyle="#d92332";ctx.fillRect(lean+9.4,shY+15.6,6.2,2.4);
+ ctx.fillRect(lean+11.3,shY+13.7,2.4,6.2);
+ ctx.fillStyle="rgba(20,34,48,.88)";rr(lean-16,shY+13,13,5.4,1.6);ctx.fill();
+ ctx.fillStyle="rgba(255,255,255,.85)";ctx.fillRect(lean-14,shY+15.2,9,1.6);
+ // stethoscope
+ ctx.strokeStyle="#1c2836";ctx.lineWidth=2.2;
+ ctx.beginPath();ctx.moveTo(lean-4,shY+3);
+ ctx.quadraticCurveTo(lean-7,shY+22,lean+1,shY+27);
+ ctx.quadraticCurveTo(lean+8,shY+22,lean+7,shY+4);ctx.stroke();
+ ctx.fillStyle="#c8d4de";ctx.beginPath();ctx.arc(lean+1,shY+29,3.6,0,6.29);ctx.fill();
+ ctx.fillStyle="#54697e";ctx.beginPath();ctx.arc(lean+1,shY+29,1.8,0,6.29);ctx.fill();
+ // shoulder radio + coiled cord
+ ctx.fillStyle="#1c2836";rr(lean-17,shY-3,8,12,2.2);ctx.fill();
+ ctx.strokeStyle="#1c2836";ctx.lineWidth=1.9;
+ ctx.beginPath();ctx.moveTo(lean-14,shY-3);ctx.lineTo(lean-17,shY-17);ctx.stroke();
+ ctx.fillStyle="#38d6e8";ctx.beginPath();ctx.arc(lean-13,shY+1.4,1.5,0,6.29);ctx.fill();
+ ctx.strokeStyle="rgba(20,30,42,.8)";ctx.lineWidth=1.7;
+ ctx.beginPath();ctx.moveTo(lean-13,shY+9);
+ ctx.quadraticCurveTo(lean-19,shY+22,lean-13,shY+31);ctx.stroke();
+ }
+ // belt + pouches
+ ctx.fillStyle="#1a2634";ctx.fillRect(leanB-hp+1,hipY+4,hp*2-2,6);
+ ctx.fillStyle="#2c3e52";rr(leanB-hp-1,hipY+8,11,13,2.6);ctx.fill();
+ rr(leanB+hp-10,hipY+8,11,13,2.6);ctx.fill();
+ ctx.fillStyle="#d92332";ctx.fillRect(leanB-hp+2.6,hipY+12.4,4.6,1.9);
+ ctx.fillRect(leanB-hp+4,hipY+11,1.9,4.6);
+ /* near arm reaching the patient */
+ medicArm(lean+11,shY+8,handNear,false,(view==="front"||view==="back")?0:1);
+ /* props in hand */
+ if(prop==="penlight"&&working){
+  ctx.save();ctx.translate(handFar.x,handFar.y);ctx.rotate(-0.5);
+  ctx.fillStyle="#22344a";rr(-2,-9,4.4,11,2);ctx.fill();
+  glowDot(0.2,-11,10,"255,244,200",0.75);
+  ctx.fillStyle="#fff6d8";ctx.beginPath();ctx.arc(0.2,-10,2.2,0,6.29);ctx.fill();
+  ctx.restore();
+ }else if(prop==="syringe"&&working){
+  ctx.save();ctx.translate(handNear.x,handNear.y);ctx.rotate(2.5);
+  ctx.fillStyle="rgba(220,238,248,.95)";rr(-2,-13,4.4,12,1.6);ctx.fill();
+  ctx.strokeStyle="#9db4c6";ctx.lineWidth=1.2;ctx.beginPath();
+  ctx.moveTo(0.2,-13);ctx.lineTo(0.2,-19);ctx.stroke();
+  ctx.restore();
+ }else if(prop==="ivbag"&&working){
+  ctx.fillStyle="rgba(196,228,250,.95)";rr(handFar.x-7,handFar.y-4,14,21,4);ctx.fill();
+  ctx.fillStyle="rgba(120,190,235,.85)";rr(handFar.x-7,handFar.y+7,14,10,3);ctx.fill();
+  ctx.strokeStyle="rgba(205,232,250,.85)";ctx.lineWidth=1.9;
+  ctx.beginPath();ctx.moveTo(handFar.x,handFar.y+17);
+  ctx.quadraticCurveTo(handFar.x+8,(handFar.y+handNear.y)/2,handNear.x,handNear.y);ctx.stroke();
+ }else if(prop==="supplies"&&working){
+  ctx.fillStyle="#e8eef4";rr(handFar.x-11,handFar.y-6,22,15,3);ctx.fill();
+  ctx.fillStyle="#d92332";ctx.fillRect(handFar.x-4.4,handFar.y-0.6,8.8,2.8);
+  ctx.fillRect(handFar.x-1.4,handFar.y-3.6,2.8,8.8);
+ }
+ /* neck + head, eyes on the work */
+ seg(headX-2,headY+9,lean+2,shY+4,10.5,12.4,shade(MEDIC_LOOK.skin,-24),0.07);
+ drawHeadStand(headX,headY,MEDIC_LOOK,{
+  eyes:"open",mouth:"closed",pale:0,blue:0,pain:false,cap:true,
+  view:view==="side"?"profile":view,
+  tilt:(view==="front"||view==="back")?0.03:
+       ((working?(isCpr?0.48:0.38):0.05)+(m.moving?0.05:0)),
+  look:working?1.5:0.5
+ });
+ // strobe rim on the side facing the ambulance
+ if(ap>0.03){
+  ctx.strokeStyle="rgba("+st.rgb+","+(0.46*st.inten*ap)+")";
+  ctx.lineWidth=2.8;ctx.lineCap="round";
+  ctx.beginPath();
+  var rimX=face>0?lean+sh-1:lean-sh+1;
+  ctx.moveTo(rimX,shY+6);ctx.quadraticCurveTo(rimX+face*3,(shY+hipY)/2,rimX-face*2,hipY+4);
+  ctx.stroke();
+ }
+ ctx.restore();
+ if(view!=="back")
+  breathVapor(m.x+(view==="front"?0:face*(headX+13)*s),m.y+(headY+6)*s,0.95*s,0.37);
+ glowDot(m.x,m.y-6,58*s,"255,238,200",0.1); // headlamp pool
+}
+/* ---------- scene assembly: depth planes ---------- */
+function drawScene(dt){
+ animT+=dt;
+ var W=960,H=600;
+ drawSky();
+ drawGround();
+ // mid-ground fog bank drifting between planes
+ fogBank(300+Math.sin(animT*0.11)*60,352,340,30,0.16);
+ fogBank(700+Math.cos(animT*0.09)*54,382,360,34,0.14);
+ // background flares + cones (behind actors)
+ FLARES.forEach(function(f,fi){if(!f.fg)drawFlare(f,fi)});
+ drawCone(338,472,0.92,false);
+ drawCone(662,398,0.62,false);
+ drawCone(128,382,0.58,true);
+ // actors sorted by depth: wrecked cars, ambulance, patients, medic
+ var actors=[
+  {y:340,car:function(){drawCar(455,340,0.66,"#6e2a35",0.06,true,false,{steam:7,bent:true})}},
+  {y:400,car:function(){drawCar(202,400,0.95,"#27506e",-0.05,true,true,{beam:true})}},
+  {y:384,car:function(){drawCar(664,384,0.84,"#77602a",0.09,false,false,{steam:19})}},
+  {y:468,amb:true},
+  {y:G.medic.y,medic:true}
+ ];
+ activePatients().forEach(function(p){actors.push({y:p.y,p:p})});
+ actors.sort(function(a,b){return a.y-b.y});
+ actors.forEach(function(a){
+  if(a.car)a.car();
+  else if(a.amb)drawAmbulance();
+  else if(a.medic)drawMedic();
+  else drawPatient(a.p);
+ });
+ // foreground plane: near flares, cone, streetlight pole framing the shot
+ FLARES.forEach(function(f,fi){if(f.fg)drawFlare(f,fi)});
+ drawCone(58,568,1.22,false);
+ streetlight(-8,612,238,1);
+ fogBank(120+Math.sin(animT*0.13)*40,584,300,40,0.13);
+ fogBank(860+Math.cos(animT*0.1)*36,590,320,42,0.12);
+ // ambulance strobe wash + sweeping beams (kept light so tags stay readable)
+ var ap=ambPresent();
+ if(ap>0.02){
+  var st=strobe();
+  var lx=700+G.amb.x+(st.side===0?97:153),ly=312;
+  var wash=ctx.createRadialGradient(lx,ly,50,lx,ly,800);
+  wash.addColorStop(0,"rgba("+st.rgb+","+(0.21*st.inten*ap)+")");
+  wash.addColorStop(0.55,"rgba("+st.rgb+","+(0.09*st.inten*ap)+")");
+  wash.addColorStop(1,"rgba("+st.rgb+",0)");
+  ctx.fillStyle=wash;ctx.fillRect(0,0,W,H);
+  if(!REDUCED){
+   var sweep=Math.sin(animT*1.6)*0.42;
+   ctx.save();ctx.translate(lx,ly);
+   [-1,1].forEach(function(dir){
+    ctx.save();ctx.rotate(dir*(0.62+sweep*dir));
+    var bg=ctx.createLinearGradient(0,0,dir*640,0);
+    bg.addColorStop(0,"rgba("+st.rgb+","+(0.13*st.inten*ap)+")");
+    bg.addColorStop(1,"rgba("+st.rgb+",0)");
+    ctx.fillStyle=bg;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(dir*640,-46);ctx.lineTo(dir*640,66);ctx.closePath();ctx.fill();
+    ctx.restore();
+   });
+   ctx.restore();
+  }
+ }
+ // layered rain: far fine sheet, then near streaks
+ ctx.lineCap="round";
+ ctx.strokeStyle="rgba(165,200,232,.26)";ctx.lineWidth=1;
+ ctx.beginPath();
+ rainFar.forEach(function(r){
+  r.y+=r.v*dt;r.x-=r.v*dt*0.16;
+  if(r.y>612){r.y=-14;r.x=Math.random()*1020}
+  ctx.moveTo(r.x,r.y);ctx.lineTo(r.x-2,r.y+r.l);
+ });
+ ctx.stroke();
+ ctx.strokeStyle="rgba(185,218,244,.44)";ctx.lineWidth=1.5;
+ ctx.beginPath();
+ rainNear.forEach(function(r){
+  r.y+=r.v*dt;r.x-=r.v*dt*0.2;
+  if(r.y>626){r.y=-30;r.x=Math.random()*1060}
+  ctx.moveTo(r.x,r.y);ctx.lineTo(r.x-4.4,r.y+r.l);
+ });
+ ctx.stroke();
+ // ground splashes
+ ctx.strokeStyle="rgba(195,225,248,.34)";ctx.lineWidth=1.1;
+ for(var si=0;si<34;si++){
+  var ph=(animT*1.7+hash(si*9.3))%1;
+  var sx=40+hash(si*4.7)*880,sy=360+Math.pow(hash(si*6.9),1.3)*228;
+  ctx.beginPath();ctx.ellipse(sx,sy,2+ph*7,(2+ph*7)*0.32,0,0,6.29);ctx.stroke();
+ }
+ // vignette
+ var vg=ctx.createRadialGradient(480,296,300,480,296,730);
+ vg.addColorStop(0,"rgba(0,0,0,0)");vg.addColorStop(1,"rgba(2,6,12,.46)");
+ ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+}
+/* ---------- patient monitor ECG ---------- */
+function ecgWave(ph){
+ // one beat: small P bump, sharp QRS spike, rounded T bump
+ if(ph<0.12)return Math.sin(ph/0.12*Math.PI)*0.14;
+ if(ph<0.17)return -0.12*((ph-0.12)/0.05);
+ if(ph<0.22)return -0.12+1.12*((ph-0.17)/0.05);
+ if(ph<0.27)return 1.0-1.28*((ph-0.22)/0.05);
+ if(ph<0.33)return -0.28+0.28*((ph-0.27)/0.06);
+ if(ph<0.55)return Math.sin((ph-0.33)/0.22*Math.PI)*0.3;
+ return 0;
+}
+function drawECG(){
+ var c=$("ecgCanvas");if(!c)return;
+ var g=c.getContext("2d"),W=c.width,H=c.height;
+ g.fillStyle="#04120b";g.fillRect(0,0,W,H);
+ g.strokeStyle="rgba(47,214,115,.13)";g.lineWidth=1;
+ for(var gx=0;gx<=W;gx+=32){g.beginPath();g.moveTo(gx,0);g.lineTo(gx,H);g.stroke()}
+ for(var gy=0;gy<=H;gy+=28){g.beginPath();g.moveTo(0,gy);g.lineTo(W,gy);g.stroke()}
+ var p=G.selected;
+ g.textAlign="left";g.font="600 17px 'IBM Plex Mono'";
+ if(!p||p.gone||!p.assessed){
+  g.fillStyle="rgba(120,200,160,.55)";
+  g.fillText(p&&!p.gone?"— ASSESS FOR MONITOR —":"— NO SIGNAL —",16,H/2+6);
+  g.strokeStyle="rgba(47,214,115,.35)";g.lineWidth=2.4;
+  g.beginPath();g.moveTo(0,H*0.72);g.lineTo(W,H*0.72);g.stroke();
+  return;
+ }
+ var v=displayVitals(p);
+ var flat=v.pulse===0;
+ var crit=!flat&&p.health<26&&p.rate>0.05;
+ g.fillStyle=flat?"#ff4655":"#2fd673";
+ g.fillText("II  "+(flat?"ASYSTOLE":v.pulse+" bpm"),16,24);
+ g.fillStyle="#38d6e8";g.textAlign="right";
+ g.fillText(v.spo2===0?"SpO₂ —":"SpO₂ "+v.spo2+"%",W-16,24);
+ g.textAlign="left";
+ var midY=H*0.66,amp=H*0.4;
+ var beats=flat?0:(v.pulse/60);
+ var span=3.2; // seconds across the strip
+ g.lineJoin="round";g.lineCap="round";
+ for(var pass=0;pass<2;pass++){
+  g.strokeStyle=flat?"rgba(255,70,85,.95)":(crit?"rgba(255,181,46,.95)":"rgba(47,255,140,.95)");
+  g.lineWidth=pass===0?7:3;
+  g.globalAlpha=pass===0?0.22:1;
+  g.beginPath();
+  for(var px=0;px<=W;px+=4){
+   var tAgo=(1-px/W)*span;
+   var val;
+   if(flat)val=Math.sin((animT-tAgo)*22)*0.012;
+   else{
+    var ph=((animT-tAgo)*beats)%1;if(ph<0)ph+=1;
+    val=ecgWave(ph);
+    if(crit)val+=Math.sin((animT-tAgo)*31)*0.05;
+   }
+   var py=midY-val*amp;
+   if(px===0)g.moveTo(px,py);else g.lineTo(px,py);
+  }
+  g.stroke();
+ }
+ g.globalAlpha=1;
+ // sweep head dot
+ var headPh=flat?0:(animT*beats)%1;
+ var headY=midY-(flat?0:ecgWave(headPh))*amp;
+ g.fillStyle=flat?"#ff8a94":"#b9ffd6";
+ g.beginPath();g.arc(W-3,headY,4.4,0,6.29);g.fill();
+}
+/* ============================== PANEL / HUD ============================== */
+function vitalCell(k,v,cls){return "<div class='vital "+(cls||"")+"'><div class='k'>"+k+"</div><div class='v'>"+v+"</div></div>"}
+function refreshPanel(){
+ var sh=SHIFTS[G.shiftIdx];
+ $("shiftName").textContent=sh.name;
+ $("savedCount").textContent=G.saved+" / "+(sh.endless?"∞":sh.quota);
+ $("sceneCount").textContent=activePatients().filter(function(p){return !p.resolved}).length+(G.queue.length?" (+"+G.queue.length+")":"");
+ $("score").textContent=G.score;
+ $("clock").textContent=G.screen==="title"?"--:--":fmtClock(G.time);
+ var amb=$("ambStatus");
+ if(G.amb.state==="scene"){$("ambText").textContent="At scene · "+G.amb.loaded.length+"/2";amb.className="hud-item"}
+ else{$("ambText").textContent="Out · ETA "+Math.ceil(Math.max(0,G.amb.eta))+"s";amb.className="hud-item away"}
+ var db=$("dispatchBtn");
+ db.disabled=!(G.screen==="playing"&&G.amb.state==="scene"&&G.amb.loaded.length>0);
+ db.textContent="DISPATCH ("+G.amb.loaded.length+"/2) ▸";
+ var othersDone=activePatients().every(function(p){return p.resolved})&&G.queue.length===0;
+ db.className=G.amb.loaded.length===2||(G.amb.loaded.length>0&&othersDone)?"pulse":"";
+ // roster
+ var roster=$("roster");roster.innerHTML="";
+ var act=activePatients();
+ if(!act.length)roster.innerHTML="<span id='rosterEmpty'>"+(G.screen==="playing"?"Scene clear — for now.":"No patients yet. Start a shift.")+"</span>";
+ act.forEach(function(p){
+   var b=document.createElement("button");
+   b.className="roster-btn"+(G.selected===p?" sel":"")+(p.assessed&&p.health<26&&p.rate>0.05&&!p.resolved?" crit":"");
+   b.dataset.pid=p.id;
+   b.innerHTML="<span class='dot "+(p.tagged||"")+"'></span>"+(p.assessed?p.name:"Patient ?")+(p.dead?" †":p.resolved?" ✓":"");
+   b.onclick=function(){initAudio();selectPatient(p)};
+   roster.appendChild(b);
+ });
+ // patient card
+ var p=G.selected;
+ if(p&&p.gone)p=null;
+ if(!p){
+   $("patName").textContent="No patient selected";
+   $("patSub").textContent="Tap someone on the road, or pick a name above.";
+   $("patVisible").textContent="";$("patStatus").textContent="";
+   $("vitals").style.display="none";$("signs").innerHTML="";$("assessBtn").style.display="none";
+ }else{
+   $("patName").textContent=p.assessed?p.name+", "+p.age:"Unassessed patient";
+   $("patSub").textContent=p.assessed?p.arch.injury:"Age and injuries unknown until assessed";
+   $("patVisible").textContent="👁 "+p.arch.visible;
+   var st=$("patStatus");
+   if(p.assessed){var tr=trendOf(p);st.textContent=tr.text;st.className=tr.cls}
+   else{st.textContent="Assess to reveal vitals (2s).";st.className="worse"}
+   var vg=$("vitals");
+   if(p.assessed){
+     var v=displayVitals(p);vg.style.display="grid";
+     vg.innerHTML=
+       vitalCell("Breathing",v.rr===0?"NONE":v.rr+"/min",(v.rr>30||(v.rr>0&&v.rr<10)||v.rr===0)?"bad":v.rr>24?"warn":"")+
+       vitalCell("Pulse",v.pulse===0?"NONE":v.pulse+" bpm",(v.pulse>115||v.pulse===0)?"bad":v.pulse>105?"warn":"")+
+       vitalCell("SpO₂",v.spo2===0?"—":v.spo2+"%",v.spo2>0&&v.spo2<92?"bad":v.spo2<95?"warn":"")+
+       vitalCell("BP",v.bp,"")+vitalCell("Refill",v.cap,v.cap===">2s"?"bad":"")+
+       vitalCell("Pain",v.pain+"/10",v.pain>=7?"warn":"")+
+       vitalCell("Conscious",v.conscious,"")+vitalCell("Pupils",v.pupils,p.arch.expectant?"bad":"")+
+       vitalCell("Tag",p.tagged||"—","");
+     var done=Object.keys(p.treated).filter(function(k){return p.treated[k]});
+     $("signs").innerHTML=p.arch.signs.map(function(s){return "<li>"+s+"</li>"}).join("")+
+       (done.length?"<li><b>Done:</b> "+done.map(treatName).join(", ")+"</li>":"");
+   }else{vg.style.display="none";$("signs").innerHTML=""}
+   var ab=$("assessBtn");
+   ab.style.display=(!p.assessed&&!p.resolved&&G.screen==="playing")?"":"none";
+   ab.disabled=busy();
+ }
+ // action bar
+ var bar=$("actionBar");
+ if(G.action){bar.style.display="block";$("actionLabel").textContent=G.action.label}
+ else bar.style.display="none";
+ // tag buttons
+ document.querySelectorAll(".tag-btn").forEach(function(b){
+   b.classList.toggle("chosen",!!(p&&p.tagged===b.dataset.tag));
+   b.disabled=!(p&&p.assessed&&!p.resolved&&!p.dead&&G.screen==="playing"&&!busy());
+ });
+ // treatment buttons
+ document.querySelectorAll(".treat-btn").forEach(function(b){
+   var id=b.dataset.id;
+   var supply=id==="cpr"?"":(" · ×"+(G.supplies[id]||0));
+   b.querySelector("small").textContent=b.dataset.desc+supply+(p&&p.treated[id]?" · done ✓":"");
+   b.classList.toggle("done",!!(p&&p.treated[id]));
+   var dis=!(p&&p.assessed&&!p.resolved&&!p.dead&&G.screen==="playing"&&!busy())||!!(p&&p.treated[id]);
+   if(id!=="cpr"&&(G.supplies[id]||0)<=0)dis=true;
+   if(id==="cpr"&&p&&p.assessed&&displayVitals(p).pulse>0)dis=true;
+   b.disabled=dis;
+ });
+ $("loadBtn").disabled=!(p&&p.tagged&&!p.resolved&&!p.dead&&G.amb.state==="scene"&&G.amb.loaded.length<2&&G.screen==="playing"&&!busy());
+ $("busBtn").disabled=!(p&&p.tagged==="GREEN"&&!p.resolved&&!p.dead&&G.screen==="playing"&&!busy());
+ var missing=Object.keys(G.supplyCap).some(function(k){return G.supplies[k]<G.supplyCap[k]});
+ $("restockBtn").disabled=!(G.screen==="playing"&&G.amb.state==="scene"&&missing&&!busy());
+ $("suppliesLine").innerHTML="Belt: "+Object.keys(G.supplyCap).map(function(k){
+   return treatName(k)+" <b>"+G.supplies[k]+"/"+G.supplyCap[k]+"</b>"}).join(" · ");
+ $("pauseBtn").textContent=G.screen==="paused"?"Resume":"Pause";
+}
+function refreshDynamic(){
+ $("clock").textContent=G.screen==="title"?"--:--":fmtClock(G.time);
+ $("score").textContent=G.score;
+ if(G.amb.state!=="scene")$("ambText").textContent="Out · ETA "+Math.ceil(Math.max(0,G.amb.eta))+"s";
+ if(G.action){
+   $("actionFill").style.width=clamp(G.action.t/G.action.dur*100,0,100)+"%";
+   $("actionLabel").textContent=G.action.label+(G.medic.moving?" (getting there…)":"");
+ }
+ var p=G.selected;
+ if(p&&p.assessed&&!p.gone&&G.screen==="playing"){
+   var tr=trendOf(p),st=$("patStatus");
+   if(st.textContent!==tr.text){st.textContent=tr.text;st.className=tr.cls}
+   var v=displayVitals(p),vg=$("vitals");
+   if(vg.style.display!=="none")vg.innerHTML=
+     vitalCell("Breathing",v.rr===0?"NONE":v.rr+"/min",(v.rr>30||(v.rr>0&&v.rr<10)||v.rr===0)?"bad":v.rr>24?"warn":"")+
+     vitalCell("Pulse",v.pulse===0?"NONE":v.pulse+" bpm",(v.pulse>115||v.pulse===0)?"bad":v.pulse>105?"warn":"")+
+     vitalCell("SpO₂",v.spo2===0?"—":v.spo2+"%",v.spo2>0&&v.spo2<92?"bad":v.spo2<95?"warn":"")+
+     vitalCell("BP",v.bp,"")+vitalCell("Refill",v.cap,v.cap===">2s"?"bad":"")+
+     vitalCell("Pain",v.pain+"/10",v.pain>=7?"warn":"")+
+     vitalCell("Conscious",v.conscious,"")+vitalCell("Pupils",v.pupils,p.arch.expectant?"bad":"")+
+     vitalCell("Tag",p.tagged||"—","");
+ }
+ document.querySelectorAll(".roster-btn").forEach(function(b){
+   var pp=null;G.patients.forEach(function(q){if(q.id===b.dataset.pid)pp=q});
+   if(pp)b.classList.toggle("crit",pp.assessed&&pp.health<26&&pp.rate>0.05&&!pp.resolved&&!pp.dead);
+ });
+}
+/* ============================== INPUT ============================== */
+canvas.addEventListener("pointerdown",function(e){
+ initAudio();
+ if(G.screen!=="playing")return;
+ var r=canvas.getBoundingClientRect();
+ var x=(e.clientX-r.left)/r.width*960,y=(e.clientY-r.top)/r.height*600;
+ var best=null,bestD=1e9;
+ activePatients().forEach(function(p){
+   var dx=(x-p.x)/(95*p.s),dy=(y-(p.y-30*p.s))/((p.arch.walking?85:48)*p.s);
+   var d=dx*dx+dy*dy;
+   if(d<1.4&&d<bestD){bestD=d;best=p}
+ });
+ if(best)selectPatient(best);
+ else if(!busy()){G.medic.tx=clamp(x,50,910);G.medic.ty=clamp(y,300,550)}
+});
+document.addEventListener("keydown",function(e){
+ if(e.key===" "){e.preventDefault();initAudio();if(G.cpr)cprCompress();else togglePause();return}
+ if(e.key==="Escape"){
+   if($("handbookOverlay").classList.contains("show"))closeHandbook();
+   else if(G.screen==="paused")togglePause();
+   return;
+ }
+ if(G.screen!=="playing")return;
+ var k=e.key.toLowerCase();
+ initAudio();
+ if(k==="1")doTag("RED");else if(k==="2")doTag("YELLOW");
+ else if(k==="3")doTag("GREEN");else if(k==="4")doTag("BLACK");
+ else if(k==="q")doTreat("tourniquet");else if(k==="w")doTreat("airway");
+ else if(k==="e")doTreat("iv");else if(k==="r")doTreat("splint");
+ else if(k==="t")doTreat("pain");else if(k==="f")doTreat("cpr");
+ else if(k==="l")doLoad();else if(k==="g")doBus();
+ else if(k==="m")toggleMute();
+ else if(k==="arrowright"||k==="arrowleft"){
+   var act=activePatients().filter(function(p){return !p.resolved});
+   if(!act.length)return;
+   var i=act.indexOf(G.selected);
+   i=(i+(k==="arrowright"?1:-1)+act.length)%act.length;
+   selectPatient(act[i]);
+ }
+});
+function togglePause(){
+ if(G.screen==="playing"){G.screen="paused";showOverlay("pauseOverlay")}
+ else if(G.screen==="paused"){G.screen="playing";showOverlay(null)}
+ refreshPanel();
+}
+function toggleMute(){
+ G.muted=!G.muted;
+ if(master)master.gain.value=G.muted?0:0.9;
+ $("muteBtn").textContent=G.muted?"🔇":"🔊";
+}
+function openHandbook(){
+ G.handbookFrom=G.screen;
+ if(G.screen==="playing")G.screen="paused";
+ showOverlay("handbookOverlay");
+}
+function closeHandbook(){
+ if(G.handbookFrom==="playing"||G.handbookFrom==="paused"){G.screen="playing";showOverlay(null)}
+ else if(G.handbookFrom==="summary"){G.screen="summary";showOverlay("summaryOverlay")}
+ else if(G.handbookFrom==="intro"){G.screen="intro";showOverlay("introOverlay")}
+ else{G.screen="title";showOverlay("titleOverlay")}
+ refreshPanel();
+}
+function toTitle(){
+ G.screen="title";G.action=null;G.cpr=null;$("cprBox").classList.remove("show");
+ G.shiftIdx=0;
+ document.querySelectorAll("#shiftPick button").forEach(function(b,i){b.classList.toggle("sel",i===0)});
+ setupDemo();showOverlay("titleOverlay");refreshPanel();
+}
+function setupDemo(){
+ G.patients=[];G.queue=[];G.selected=null;G.time=0;G.score=0;G.saved=0;
+ G.supplies={tourniquet:2,airway:2,iv:2,splint:2,pain:3};
+ G.supplyCap={tourniquet:2,airway:2,iv:2,splint:2,pain:3};
+ G.amb={state:"scene",loaded:[],eta:0,reportIn:-1,x:0};
+ G.medic={x:512,y:500,tx:512,ty:500,moving:false,kneel:0,face:1,view:'side'};
+ [["bleedArm",1],["splintLeg",4],["walking",2],["chest",5]].forEach(function(d,di){
+   var p=makePatient(d[0]);p.spot=d[1];p.x=SPOTS[d[1]].x;p.y=SPOTS[d[1]].y;p.s=SPOTS[d[1]].s;
+   if(di===0){p.assessed=true;p.tagged="RED";p.firstTag="RED"}
+   if(di===2){p.assessed=true;p.tagged="GREEN";p.firstTag="GREEN"}
+   if(di===3){p.assessed=true}
+   G.patients.push(p);
+ });
+}
+/* ============================== WIRING ============================== */
+(function init(){
+ var tg=$("treatGrid");
+ TREATMENTS.forEach(function(t){
+   var b=document.createElement("button");
+   b.className="treat-btn";b.dataset.id=t.id;b.dataset.desc=t.desc;
+   b.innerHTML="<span class='key'>"+t.key+"</span>"+t.name+"<small>"+t.desc+"</small>";
+   b.onclick=function(){initAudio();doTreat(t.id)};
+   tg.appendChild(b);
+ });
+ var pick=$("shiftPick");
+ SHIFTS.forEach(function(sh,i){
+   var b=document.createElement("button");
+   b.textContent=i<3?"Shift "+(i+1):"Endless";
+   if(i===0)b.className="sel";
+   b.onclick=function(){initAudio();G.shiftIdx=i;
+     pick.querySelectorAll("button").forEach(function(x){x.classList.remove("sel")});b.classList.add("sel");
+     $("shiftName").textContent=sh.name;refreshPanel()};
+   pick.appendChild(b);
+ });
+ $("startBtn").onclick=function(){initAudio();startShift(G.shiftIdx)};
+ $("howBtn").onclick=function(){initAudio();openHandbook()};
+ $("helpBtn").onclick=function(){initAudio();openHandbook()};
+ $("handbookClose").onclick=closeHandbook;
+ $("beginBtn").onclick=function(){initAudio();beginShift()};
+ $("pauseBtn").onclick=function(){initAudio();togglePause()};
+ $("resumeBtn").onclick=togglePause;
+ $("quitBtn").onclick=toTitle;
+ $("muteBtn").onclick=function(){initAudio();toggleMute()};
+ $("dispatchBtn").onclick=function(){initAudio();doDispatch()};
+ $("assessBtn").onclick=function(){initAudio();doAssess()};
+ $("loadBtn").onclick=function(){initAudio();doLoad()};
+ $("busBtn").onclick=function(){initAudio();doBus()};
+ $("restockBtn").onclick=function(){initAudio();doRestock()};
+ $("cancelAction").onclick=function(){G.action=null;toast("Action cancelled.");refreshPanel()};
+ $("cprBtn").addEventListener("pointerdown",function(e){e.preventDefault();initAudio();cprCompress()});
+ document.querySelectorAll(".tag-btn").forEach(function(b){
+   b.onclick=function(){initAudio();doTag(b.dataset.tag)};
+ });
+ $("nextBtn").onclick=function(){startShift(Math.min(2,G.shiftIdx+1))};
+ $("replayBtn").onclick=function(){startShift(G.shiftIdx)};
+ $("titleBtn").onclick=toTitle;
+ setupDemo();refreshPanel();cbRenderCareer();
+})();
+/* ============================== MAIN LOOP ============================== */
+function fitCanvas(){
+ var wrap=$("stageWrap"),w=wrap.clientWidth,h=wrap.clientHeight;
+ var scale=Math.min(w/960,h/600);
+ canvas.style.width=Math.floor(960*scale)+"px";
+ canvas.style.height=Math.floor(600*scale)+"px";
+}
+window.addEventListener("resize",fitCanvas);
+var lastTs=0,dynT=0,ecgFrame=0;
+function loop(ts){
+ requestAnimationFrame(loop);
+ var dt=Math.min(0.05,lastTs?(ts-lastTs)/1000:0.016);lastTs=ts;
+ if(G.screen==="playing")update(dt);
+ drawScene(dt);
+ ecgFrame++;if(ecgFrame%2===0)drawECG();
+ dynT+=dt;
+ if(dynT>0.25){dynT=0;refreshDynamic()}
+}
+fitCanvas();setTimeout(fitCanvas,60);
+requestAnimationFrame(loop);
+window.CodeBlue={G:G,startShift:startShift,beginShift:beginShift,selectPatient:selectPatient,
+ doAssess:doAssess,doTag:doTag,doTreat:doTreat,doLoad:doLoad,doBus:doBus,doDispatch:doDispatch};
+</script>
+<script>
+(function(){var K='ofsave_codeblue';var b=document.createElement('button');b.textContent='\u21ba Reset';b.title='Reset saved progress for this game';b.style.cssText='position:fixed;left:10px;bottom:10px;z-index:99999;opacity:.4;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid #888;background:#111;color:#fff;cursor:pointer';b.onmouseenter=function(){b.style.opacity='1'};b.onmouseleave=function(){b.style.opacity='.4'};b.onclick=function(){if(confirm('Reset all saved progress for this game?')){try{localStorage.removeItem(K)}catch(e){}location.reload()}};document.body.appendChild(b)})();
+</script>
+</body>
+</html>

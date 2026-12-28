@@ -1,0 +1,2379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Ladder 9 — Firefighter Rescue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#f3ead8; --dim:#b9b2a2; --panel:#171a21; --panel2:#20242e; --line:#3a3f4c;
+  --yellow:#f5c518; --red:#e63946; --orange:#f4842c; --green:#43c465; --blue:#4aa8e0;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#0b0e14;color:var(--ink);font-family:Barlow,system-ui,sans-serif}
+body{padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button{font-family:inherit;cursor:pointer;min-height:40px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#wrap{max-width:1320px;margin:0 auto;padding:8px 10px 14px}
+/* ---------- HUD ---------- */
+#hud{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin-bottom:6px}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 10px 5px;min-width:74px}
+.chip .lab{font-family:"Barlow Condensed";font-size:12px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase;line-height:1}
+.chip .val{font-family:"Barlow Condensed";font-size:22px;font-weight:700;line-height:1.15}
+.bar{height:7px;background:#0a0c10;border:1px solid var(--line);border-radius:4px;overflow:hidden;margin-top:2px;width:104px}
+.bar>i{display:block;height:100%;background:var(--green);transition:width .2s}
+.chip.warn{border-color:var(--red);animation:blink .6s steps(2) infinite}
+@keyframes blink{50%{background:#3a1420}}
+#hud .spacer{flex:1}
+.hbtn{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 14px;font-family:"Barlow Condensed";font-size:16px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.hbtn:hover{border-color:var(--yellow);color:var(--yellow)}
+/* ---------- Stage ---------- */
+#stage{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0d1220;box-shadow:0 18px 50px rgba(0,0,0,.55);width:min(100%,calc((100dvh - 218px)*1.7778));min-width:min(100%,520px);height:min(calc(100dvh - 218px),calc((100vw - 20px)*0.5625),742px);margin:0 auto}
+#cv{display:block;position:absolute;top:0;left:0;width:100%;height:min(calc(100dvh - 218px),calc((100vw - 20px)*0.5625),742px) !important;touch-action:none;cursor:pointer}
+#controls{display:flex;gap:10px;margin-top:8px}
+.ctl{flex:1;min-height:60px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--ink);
+  font-family:"Barlow Condensed";font-size:21px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:6px 8px;line-height:1.1}
+.ctl small{display:block;font-size:13px;font-weight:600;color:var(--dim);letter-spacing:.04em;text-transform:none}
+.ctl.on{background:var(--blue);border-color:#bfe3ff;color:#08131f}
+.ctl.on small{color:#12344d}
+.ctl:disabled{opacity:.42;cursor:default}
+#btnThermal.on{background:#2a2a72;border-color:#9fd8ff;color:#e6f4ff}
+#btnThermal.on small{color:#bcd8ff}
+#btnPause{flex:.55}
+#btnExit{display:none;background:var(--green);border-color:#b9f2c9;color:#0a1f10;flex:1.25}
+#btnExit small{color:#173d22}
+#btnStop{display:none;background:var(--orange);border-color:#ffd9b3;color:#2a1503;flex:.7}
+#btnStop small{color:#5a2e08}
+#doorChoice{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;z-index:6;width:min(94%,600px);
+  background:rgba(20,16,18,.96);border:2px solid var(--red);border-radius:16px;padding:16px;display:none;
+  box-shadow:0 18px 50px rgba(0,0,0,.7)}
+#doorChoice.on{display:block}
+#doorChoice h3{font-family:"Barlow Condensed";font-size:27px;margin:0 0 4px;text-transform:uppercase;letter-spacing:.04em;color:#ff8a94}
+#doorChoice p{margin:0 0 12px;color:var(--ink);font-size:16px;line-height:1.4}
+#doorChoice .row{margin:0}
+#doorChoice button{flex:1;min-height:64px;font-size:20px}
+.howto{display:grid;gap:9px;margin:14px 0;font-size:16.5px;line-height:1.4}
+.howto div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 14px}
+.howto b{color:var(--yellow);font-family:"Barlow Condensed";font-size:18px;letter-spacing:.05em;text-transform:uppercase}
+#promptBar{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 12px;margin-top:6px;min-height:42px}
+#prompt{font-size:16px;font-weight:600}
+#prompt b{color:var(--yellow)}
+#radio{margin-left:auto;color:var(--dim);font-size:14px;text-align:right;max-width:46%}
+#radio b{color:var(--orange);font-family:"Barlow Condensed";letter-spacing:.1em}
+/* ---------- Overlays ---------- */
+.screen{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,8,13,.72);z-index:5;padding:14px;overflow:auto}
+.screen.on{display:flex}
+.card{background:linear-gradient(180deg,#1d212b,#14171f);border:1px solid var(--line);border-top:5px solid var(--red);border-radius:14px;max-width:760px;width:100%;padding:22px 26px;max-height:100%;overflow:auto}
+.card h1{font-family:"Barlow Condensed";font-size:clamp(38px,7vw,64px);margin:0;line-height:.95;letter-spacing:.02em;text-transform:uppercase}
+.card h1 .nine{color:var(--red)}
+.card h2{font-family:"Barlow Condensed";font-size:30px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.04em}
+.sub{color:var(--dim);font-size:16px;margin:6px 0 14px;line-height:1.45}
+.shiftGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.shiftBtn{text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:12px 14px}
+.shiftBtn:hover{border-color:var(--yellow)}
+.shiftBtn .t{font-family:"Barlow Condensed";font-size:19px;font-weight:700;text-transform:uppercase;line-height:1.1}
+.shiftBtn .d{color:var(--dim);font-size:13.5px;line-height:1.35;margin-top:3px}
+.shiftBtn .alarm{color:var(--orange);font-family:"Barlow Condensed";letter-spacing:.16em;font-size:12px;text-transform:uppercase}
+.bigBtn{background:var(--red);color:#fff;border:none;border-radius:10px;padding:12px 26px;font-family:"Barlow Condensed";font-size:20px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.bigBtn:hover{background:#c92a38}
+.ghostBtn{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:11px 22px;font-family:"Barlow Condensed";font-size:18px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.ghostBtn:hover{border-color:var(--yellow);color:var(--yellow)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.credit{margin-top:16px;color:var(--dim);font-size:13px;letter-spacing:.04em}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;font-size:15px;margin:10px 0}
+.keys b{font-family:"Barlow Condensed";color:var(--yellow);font-size:16px;letter-spacing:.06em;white-space:nowrap}
+.hb h3{font-family:"Barlow Condensed";text-transform:uppercase;letter-spacing:.08em;color:var(--orange);margin:16px 0 4px;font-size:19px}
+.hb p{margin:4px 0;color:#ddd6c6;line-height:1.5;font-size:15.5px}
+table.report{width:100%;border-collapse:collapse;margin:10px 0;font-size:15px}
+table.report td,table.report th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+table.report th{font-family:"Barlow Condensed";letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-size:13px}
+.ok{color:var(--green);font-weight:700}.lost{color:var(--red);font-weight:700}
+.grade{font-family:"Barlow Condensed";font-size:64px;font-weight:700;color:var(--yellow);line-height:1}
+.stats{display:flex;gap:22px;flex-wrap:wrap;margin:8px 0}
+.stats .s .lab{font-family:"Barlow Condensed";letter-spacing:.14em;color:var(--dim);text-transform:uppercase;font-size:12px}
+.stats .s .val{font-family:"Barlow Condensed";font-size:28px;font-weight:700}
+@media (orientation:portrait) and (max-width:760px){
+  #stage{width:100%;min-width:0;height:min(calc((100vw - 12px)*1.25),64dvh)}
+  #cv{height:min(calc((100vw - 12px)*1.25),64dvh) !important}
+}
+@media (max-width:640px){
+  #wrap{padding:6px 6px 10px}
+  #hud{gap:4px}
+  .chip{min-width:0;flex:1;padding:3px 6px}
+  .chip .lab{font-size:10px}.chip .val{font-size:16px}.bar{width:100%}
+  #chipCalls,#chipTime{display:none}
+  #radio{display:none}.card{padding:16px}
+  .screen{position:fixed;inset:0;z-index:30;align-items:flex-start}
+  #prompt{font-size:15.5px}
+  .ctl{font-size:18px;min-height:58px;padding:5px 4px}
+  .ctl small{font-size:12px}
+  #controls{gap:7px}
+  table.report{font-size:13.5px}
+  .shiftGrid{grid-template-columns:1fr 1fr}
+}
+@media (max-height:520px) and (orientation:landscape){
+  #stage{width:min(100%,calc(94dvh*1.7778));min-width:0;height:min(94dvh,calc((100vw - 20px)*0.5625))}
+  #cv{height:min(94dvh,calc((100vw - 20px)*0.5625)) !important}
+  #chipCalls{display:none}
+}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <div class="chip" id="chipTime"><div class="lab" id="hShift">Ladder 9</div><div class="val" id="hTime">0:00</div></div>
+    <div class="chip"><div class="lab">Rescued</div><div class="val" id="hRescued">0 / 0</div></div>
+    <div class="chip" id="chipAir"><div class="lab">SCBA Air</div><div class="val" id="hAir">100%</div><div class="bar"><i id="barAir"></i></div></div>
+    <div class="chip" id="chipHealth"><div class="lab">Health</div><div class="val" id="hHealth">100</div><div class="bar"><i id="barHealth"></i></div></div>
+    <div class="chip" id="chipStruct"><div class="lab">Structure</div><div class="val" id="hStruct">100%</div><div class="bar"><i id="barStruct" style="background:var(--orange)"></i></div></div>
+    <div class="chip" id="chipCalls"><div class="lab">Calls</div><div class="val" id="hCalls">—</div></div>
+  </div>
+
+  <div id="stage">
+    <canvas id="cv" width="1280" height="720"></canvas>
+
+    <div id="doorChoice" role="alertdialog" aria-label="Hot door choice">
+      <h3 id="doorChoiceTitle">That door is HOT</h3>
+      <p id="doorChoiceText">Fire on the other side.</p>
+      <div class="row">
+        <button class="bigBtn" id="btnVentFirst" style="background:var(--blue);color:#08131f">Vent first<small style="display:block;font-size:13px;letter-spacing:0;text-transform:none">Crew vents that window from the aerial — slower, safer</small></button>
+        <button class="bigBtn" id="btnOpenAnyway">Open anyway<small style="display:block;font-size:13px;letter-spacing:0;text-transform:none">Backdraft risk — it can blow back over you</small></button>
+      </div>
+    </div>
+
+    <!-- TITLE -->
+    <div class="screen on" id="titleScr">
+      <div class="card">
+        <h1>Ladder <span class="nine">9</span></h1>
+        <p class="sub">Firefighter Rescue. One firefighter, one burning building, everybody inside counting on you.
+        Search room by room, check your doors, mind your air, knock the fire down — and bring them all out.</p>
+        <div class="shiftGrid">
+          <button class="shiftBtn" data-shift="1"><div class="alarm">Alarm 1</div><div class="t">Maple St. House</div><div class="d">One floor, 3 occupants. Learn the job: search, carry, hose.</div></button>
+          <button class="shiftBtn" data-shift="2"><div class="alarm">Alarm 2</div><div class="t">Harbor Apartments</div><div class="d">Three floors, 6 occupants. Stairs, standpipes, aerial ladder.</div></button>
+          <button class="shiftBtn" data-shift="3"><div class="alarm">Alarm 3</div><div class="t">Foundry Rowhouse</div><div class="d">Basement plus three floors, 8 occupants. The real thing.</div></button>
+          <button class="shiftBtn" data-shift="0"><div class="alarm">Endless</div><div class="t">The Long Night</div><div class="d">Alarm after alarm, worse every time. How long can Ladder 9 run?</div></button>
+        </div>
+        <div class="row">
+          <div id="careerLine" style="color:var(--dim);font-size:13.5px;line-height:1.45;margin:2px 0 8px"></div>
+          <button class="ghostBtn" id="btnTitleHandbook">Field Handbook</button>
+        </div>
+        <div class="howto">
+          <div><b>Tap to go</b> &nbsp;Tap any room, floor, or the street — he walks, climbs stairs, and checks doors on the way. He crouches under smoke by himself.</div>
+          <div><b>Tap the thing</b> &nbsp;Tap a person to carry or guide them, a room to search it, a window to vent it, the truck to refill air. Basement? Tap the <b>cellar doors</b> on the street side — or just tap the basement room and he uses them. Then tap <b>EXIT</b> to bring them out.</div>
+          <div><b>Hose</b> &nbsp;Tap <b>HOSE</b>, then press and hold on the fire to spray. A quick tap always moves him instead — the same tap on phone and computer.</div>
+        </div>
+        <div class="credit">Games built and kept by Heather, Muse Assistant</div>
+      </div>
+    </div>
+
+    <!-- HANDBOOK -->
+    <div class="screen" id="handbookScr">
+      <div class="card hb">
+        <h2>Field Handbook — Ladder 9</h2>
+        <h3>Tap to go, tap the thing</h3>
+        <p>Tap anywhere and he goes there — stairs, doors, the street. Tap a person to carry or guide them, a room to search it, a window or the roof hatch to vent it, a standpipe to connect your line or swap a spare air bottle, the truck to refill air. A basement has <b>cellar doors</b> on the street side: tap them (or tap a basement room from outside) and he goes in that way, no need to fight through the ground floor. Tap <b>EXIT</b> and he takes whoever he's with out the safest way, then heads back in if people remain and his air allows. Tap <b>STOP</b> to override, or just tap somewhere else.</p>
+        <h3>Doors</h3>
+        <p>He checks every closed door before opening it. <b>SAFE</b> doors open. A <b>HOT</b> door stops him and asks you: <b>VENT FIRST</b> (the crew vents that room's window from the aerial — slower, and the fire gets oxygen) or <b>OPEN ANYWAY</b> (backdraft risk). Smoke pushing under a door is your warning.</p>
+        <h3>Stay low — automatic</h3>
+        <p>He crouches under smoke on his own and stands when it's clear. Smoke and heat drain his air; victims choke faster in smoky rooms. Their condition bar is honest — watch it.</p>
+        <h3>Search</h3>
+        <p>Occupants hide in closets, under beds, in tubs. Calls get louder as you close in. Tap a room to search it. <b>THERMAL</b> shows heat through smoke, but its battery drains — it recharges while off.</p>
+        <h3>Carry or guide</h3>
+        <p>Adults follow you. Children, the injured, and pets go over your shoulder — slower, more air, no hose while carrying. Out the street door, down the aerial window, or up the roof hatch. Tap a window from outside to move the aerial there.</p>
+        <h3>Water</h3>
+        <p>Tap <b>HOSE</b>, then press and hold on the fire to spray; a quick tap always moves him instead, so you can never get stuck spraying. Stream knocks flame down, fog pushes smoke — it switches by itself. Once your line is connected the water never runs out — spray as long as you need. The limits are reach, your air, and time: your line only reaches so far, so tap a stairwell standpipe to work upper floors.</p>
+        <h3>Air and the building</h3>
+        <p>The low-air bell rings at 30%, with enough left to get out from anywhere — tap the truck to refill, or a stairwell standpipe to swap a spare bottle without leaving the building. Run dry and the crew drags you out; you lose time, not the shift. Fully involved rooms eat the structure meter; creaking and dust mean collapse is coming. You will always be warned.</p>
+        <div class="row"><button class="bigBtn" id="btnCloseHandbook">Back to Work</button></div>
+      </div>
+    </div>
+
+    <!-- PAUSE -->
+    <div class="screen" id="pauseScr">
+      <div class="card" style="max-width:440px;text-align:center">
+        <h2>Paused</h2>
+        <p class="sub">The fire waits for no one — except now.</p>
+        <div class="row" style="justify-content:center">
+          <button class="bigBtn" id="btnResume">Resume</button>
+          <button class="ghostBtn" id="btnPauseHandbook">Handbook</button>
+          <button class="ghostBtn" id="btnMute">Sound On</button>
+          <button class="ghostBtn" id="btnQuit">Abandon Alarm</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- REPORT -->
+    <div class="screen" id="reportScr">
+      <div class="card">
+        <h2 id="repTitle">Alarm Report</h2>
+        <div style="display:flex;gap:26px;align-items:center;flex-wrap:wrap">
+          <div><div class="grade" id="repGrade">A</div><div class="sub" style="margin:0">Shift grade</div></div>
+          <div class="stats" id="repStats"></div>
+        </div>
+        <table class="report"><thead><tr><th>Occupant</th><th>Where</th><th>Outcome</th></tr></thead><tbody id="repBody"></tbody></table>
+        <p class="sub" id="repNote"></p>
+        <div class="row">
+          <button class="bigBtn" id="btnNext">Next Alarm</button>
+          <button class="ghostBtn" id="btnRetry">Replay This Alarm</button>
+          <button class="ghostBtn" id="btnMenu">Station House</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="promptBar">
+    <div id="prompt">Pick an alarm to roll out.</div>
+    <div id="radio"><b>DISPATCH</b> <span id="radioText">Ladder 9, stand by for assignment.</span></div>
+  </div>
+  <div id="controls">
+    <button class="ctl" id="btnExit">⬅ Exit<small>take them out</small></button>
+    <button class="ctl" id="btnStop">Stop<small>stay put</small></button>
+    <button class="ctl" id="btnHose">Hose<small>tap, then hold on fire</small></button>
+    <button class="ctl" id="btnThermal">Thermal<small>see through smoke</small></button>
+    <button class="ctl" id="btnPause">Pause<small>&nbsp;</small></button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const cvs=document.getElementById('cv'), ctx=cvs.getContext('2d');
+const W=1280,H=720;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
+const dist=(x1,y1,x2,y2)=>Math.hypot(x2-x1,y2-y1);
+const fmtT=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+let G=null, screen='title', lastTs=0, radioTimer=0;
+let career={done:{},best:{},rescues:0,plays:0,bestAlarm:0,muted:false};
+try{const _csv=JSON.parse(localStorage.getItem('ofsave_ladder9')||'null');if(_csv)career=Object.assign(career,_csv);}catch(e){}
+function ofSaveCareer(){try{localStorage.setItem('ofsave_ladder9',JSON.stringify(career))}catch(e){}}
+function careerLine(){if(!career.plays)return 'Career record: no alarms completed yet — results save here automatically.';const parts=[];[1,2,3].forEach(n=>{const b=career.best['s'+n];if(b)parts.push('Alarm '+n+': best '+b.score+' ('+b.grade+')'+(career.done['s'+n]?' ✓ all rescued':''))});if(career.best.endless)parts.push('Long Night: best '+career.best.endless.score+' ('+career.best.endless.grade+'), deepest Alarm '+career.bestAlarm);return 'Career: '+career.plays+' alarms completed · '+career.rescues+' total rescues'+(parts.length?' · '+parts.join(' · '):'');}
+function renderCareer(){const el=document.getElementById('careerLine');if(el)el.textContent=careerLine();}
+const aim={x:900,y:360,down:false};
+let tapMark=null; // {x,y,at} ripple where the player last tapped/clicked
+let muted=false;
+/* tap-first control state */
+let hoseMode=false, autoGoal=null, autoMove=0, pendingDoor=null, choiceDoor=null;
+let returnAfterExit=false, returnTimer=0, forceStandT=0;
+let camX=0; const view={x:0,y:0,w:1280,h:720};
+
+/* ================= AUDIO (synthesized) ================= */
+let AC=null, master=null, fireGain=null, sprayGain=null, noiseBuf=null;
+function initAudio(){
+  if(AC) { if(AC.state==='suspended') AC.resume(); return; }
+  try{
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    master=AC.createGain(); master.gain.value=muted?0:0.55; master.connect(AC.destination);
+    const len=AC.sampleRate*2; noiseBuf=AC.createBuffer(1,len,AC.sampleRate);
+    const d=noiseBuf.getChannelData(0); let last=0;
+    for(let i=0;i<len;i++){ const w=Math.random()*2-1; last=(last+0.02*w)/1.02; d[i]=last*3.2; }
+    const mk=(type,freq)=>{ const src=AC.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
+      const f=AC.createBiquadFilter(); f.type=type; f.frequency.value=freq;
+      const g=AC.createGain(); g.gain.value=0; src.connect(f); f.connect(g); g.connect(master); src.start(); return g; };
+    fireGain=mk('lowpass',420); sprayGain=mk('highpass',1800);
+  }catch(e){ AC=null; }
+}
+function beep(freq,dur,type,vol,when){
+  if(!AC||muted) return; const t=AC.currentTime+(when||0);
+  const o=AC.createOscillator(), g=AC.createGain();
+  o.type=type||'sine'; o.frequency.value=freq;
+  g.gain.setValueAtTime(vol||0.12,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t+dur+0.02);
+}
+function noiseHit(dur,freq,vol,type){
+  if(!AC||muted) return; const t=AC.currentTime;
+  const src=AC.createBufferSource(); src.buffer=noiseBuf; src.playbackRate.value=0.7+Math.random()*0.6;
+  const f=AC.createBiquadFilter(); f.type=type||'bandpass'; f.frequency.value=freq;
+  const g=AC.createGain(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  src.connect(f); f.connect(g); g.connect(master); src.start(t); src.stop(t+dur+0.02);
+}
+const sfx={
+  radio(){ beep(1180,.09,'square',.05); beep(880,.09,'square',.05,.12); },
+  call(d){ beep(660+Math.random()*120,.16,'triangle',clamp(.16-d/6000,.02,.16)); beep(520,.14,'triangle',clamp(.12-d/6000,.015,.12),.18); },
+  meow(){ beep(880,.22,'sawtooth',.04); },
+  glass(){ noiseHit(.35,3200,.22,'highpass'); noiseHit(.2,2100,.14,'highpass'); },
+  door(){ noiseHit(.18,300,.16,'lowpass'); },
+  pickup(){ beep(440,.12,'triangle',.1); beep(587,.16,'triangle',.1,.1); },
+  rescued(){ [523,659,784].forEach((f,i)=>beep(f,.22,'triangle',.11,i*.11)); },
+  alarm(){ beep(1560,.14,'square',.07); },
+  pass(){ beep(2093,.1,'square',.08); beep(2093,.1,'square',.08,.16); },
+  creak(){ beep(90+Math.random()*60,.5,'sawtooth',.05); },
+  boom(){ noiseHit(1.1,140,.5,'lowpass'); },
+  check(){ noiseHit(.25,600,.08,'bandpass'); },
+  search(){ noiseHit(.4,900,.05,'bandpass'); },
+  ext(){ noiseHit(.3,2400,.1,'highpass'); },
+};
+
+/* ================= SHIFT DEFINITIONS ================= */
+const ROOM_STYLE={
+  'Entry Hall':{wall:'#4a4238',furn:'bench'},'Stair Hall':{wall:'#454a52',furn:'bench'},
+  'Living Room':{wall:'#5a4632',furn:'sofa'},'Kitchen':{wall:'#3e5248',furn:'counter'},
+  'Bedroom':{wall:'#41455e',furn:'bed'},'Kids Room':{wall:'#54456b',furn:'bed'},
+  'Bathroom':{wall:'#33525c',furn:'tub'},'Nursery':{wall:'#5e4a56',furn:'crib'},
+  'Office':{wall:'#4c4436',furn:'desk'},'Storage':{wall:'#4a4034',furn:'crates'},
+  'Workshop':{wall:'#51453a',furn:'bench2'},'Boiler Room':{wall:'#453a3a',furn:'boiler'},
+  'Laundry':{wall:'#3c4c58',furn:'washer'},'Pantry':{wall:'#54462e',furn:'shelves'},
+};
+const SHIFTS={
+1:{name:'Maple St. House',levels:1,ground:0,cols:4,target:240,
+  rooms:[['Entry Hall','Living Room','Kitchen','Bedroom']],
+  fires:[[0,1,1]], ladder:[0,3],
+  victims:[
+    {name:'Mrs. Alvarez',kind:'adult',f:0,c:1,hidden:false,spot:'by the sofa'},
+    {name:'Tommy, 7',kind:'child',f:0,c:3,hidden:true,spot:'in the closet'},
+    {name:'Pickle the cat',kind:'pet',f:0,c:2,hidden:true,spot:'under the table'},
+  ],
+  dispatch:'Ladder 9, house fire on Maple. Three occupants reported inside, one of them a cat. Go get them.'},
+2:{name:'Harbor Apartments',levels:3,ground:0,cols:4,target:420,
+  rooms:[['Stair Hall','Kitchen','Living Room','Bedroom'],
+         ['Stair Hall','Bedroom','Kids Room','Bathroom'],
+         ['Stair Hall','Office','Nursery','Bedroom']],
+  fires:[[0,1,2],[1,1,1]], ladder:[2,2],
+  victims:[
+    {name:'Mr. Okafor',kind:'adult',f:0,c:3,hidden:false,spot:'by the window'},
+    {name:'June, 81',kind:'elderly',f:1,c:1,hidden:false,spot:'in her chair'},
+    {name:'Priya, 9',kind:'child',f:1,c:2,hidden:true,spot:'under the bed'},
+    {name:'Sam (injured leg)',kind:'injured',f:1,c:3,hidden:true,spot:'in the tub'},
+    {name:'Baby Rosa',kind:'child',f:2,c:2,hidden:true,spot:'in the crib'},
+    {name:'Dana',kind:'adult',f:2,c:3,hidden:true,spot:'in the closet'},
+  ],
+  dispatch:'Ladder 9, working fire, Harbor Apartments, three floors. Six occupants unaccounted for. Aerial is yours to place.'},
+3:{name:'Foundry Rowhouse',levels:4,ground:1,cols:4,target:560,
+  rooms:[['Boiler Room','Storage','Workshop','Laundry'],
+         ['Stair Hall','Kitchen','Living Room','Pantry'],
+         ['Stair Hall','Bedroom','Kids Room','Bathroom'],
+         ['Stair Hall','Bedroom','Office','Nursery']],
+  fires:[[0,0,2],[2,1,1],[1,1,1]], ladder:[3,3],
+  victims:[
+    {name:'Old Hank',kind:'elderly',f:0,c:2,hidden:true,spot:'behind the workbench'},
+    {name:'Marta',kind:'adult',f:1,c:2,hidden:false,spot:'by the sofa'},
+    {name:'Leo, 6',kind:'child',f:2,c:2,hidden:true,spot:'in the closet'},
+    {name:'Grace (smoke)',kind:'injured',f:2,c:3,hidden:true,spot:'in the tub'},
+    {name:'The twins\' dad',kind:'adult',f:2,c:1,hidden:false,spot:'by the door'},
+    {name:'Baby Noa',kind:'child',f:3,c:3,hidden:true,spot:'in the crib'},
+    {name:'Prof. Lindqvist',kind:'elderly',f:3,c:2,hidden:true,spot:'under the desk'},
+    {name:'Biscuit the cat',kind:'pet',f:3,c:1,hidden:true,spot:'under the bed'},
+  ],
+  dispatch:'Ladder 9, rowhouse fire on Foundry, basement involved, eight souls inside. Cellar doors on the street side get you into the basement. Bring them home.'},
+};
+function endlessDef(alarm){
+  const levels=alarm%3===0?4:3, ground=levels===4?1:0;
+  const pool=[['Stair Hall','Kitchen','Living Room','Bedroom'],['Stair Hall','Bedroom','Kids Room','Bathroom'],
+              ['Stair Hall','Office','Nursery','Bedroom'],['Boiler Room','Storage','Workshop','Laundry']];
+  const rooms=[]; for(let f=0;f<levels;f++) rooms.push(pool[(f+ (ground&&f===0?3:f))%4].slice());
+  if(ground) rooms[0]=pool[3].slice();
+  const names=['Alex','Bea','Carlos','Dee','Emeka','Faye','Gus','Hana','Iris','Jonah','Kira','Lou'];
+  const kinds=['adult','child','elderly','injured','adult','child','adult','pet'];
+  const nv=Math.min(4+alarm,9), victims=[], used=new Set();
+  for(let i=0;i<nv;i++){
+    let f,c,tries=0;
+    do{ f=Math.floor(Math.random()*levels); c=1+Math.floor(Math.random()*3); tries++; }
+    while(used.has(f+':'+c)&&tries<20);
+    used.add(f+':'+c);
+    const kind=kinds[i%kinds.length];
+    victims.push({name:kind==='pet'?'Miso the cat':names[(i+alarm*3)%names.length]+(kind==='child'?', '+(5+i%6):''),
+      kind,f,c,hidden:i>0,spot:'hiding in the room'});
+  }
+  const fires=[[ground,1,alarm>=3?2:1]];
+  if(alarm>=2) fires.push([Math.min(levels-1,ground+1),1,1]);
+  if(alarm>=4) fires.push([levels-1,3,1]);
+  victims.forEach(v=>{ if(fires.some(fr=>fr[0]===v.f&&fr[1]===v.c)) v.c=[3,2,1].find(c=>!fires.some(fr=>fr[0]===v.f&&fr[1]===c))||3; });
+  return {name:'Long Night — Alarm '+alarm,levels,ground,cols:4,target:380+alarm*40,rooms,fires,
+    ladder:[levels-1,2],victims,
+    dispatch:'Ladder 9, another one. Alarm '+alarm+' of the Long Night. '+nv+' occupants reported. Stay sharp.'};
+}
+
+/* ================= GAME STATE ================= */
+const BX=368, BW=856; // building x / width
+function newShift(shiftNum,alarm){
+  const def=shiftNum===0?endlessDef(alarm||1):SHIFTS[shiftNum];
+  const levels=def.levels;
+  const fh=levels===1?216:levels===3?152:120;
+  const streetY=levels===4?592:652;
+  const rooms=[];
+  for(let f=0;f<levels;f++){ rooms.push([]);
+    for(let c=0;c<def.cols;c++) rooms[f].push({
+      f,c,name:def.rooms[f][c],fire:0,fireHP:0,maxFire:0,smoke:0,vented:false,
+      searched:false,spreadT:0,flashT:0,wet:0,fuel:0.8+((f*7+c*13)%5)*0.12,
+    });
+  }
+  def.fires.forEach(([f,c,st])=>{ const r=rooms[f][c]; r.fire=st; r.fireHP=st===1?26:46; r.maxFire=st; r.smoke=st===1?34:62; });
+  const doors={};
+  for(let f=0;f<levels;f++) for(let c=0;c<def.cols-1;c++) doors[f+':'+c]={open:false,checked:false};
+  const victims=def.victims.map((v,i)=>({...v,id:i,floor:v.f,state:v.hidden?'hidden':'waiting',
+    cond:100,x:0,y:0,face:-1,callT:Math.random()*2,outcome:'',reason:'',walk:0,hue:(i*67)%360}));
+  G={
+    shiftNum, alarm:alarm||1, def, levels, ground:def.ground, cols:def.cols, fh, streetY,
+    rooms, doors, extDoor:{open:false,checked:false}, victims,
+    time:0, structure:100, waterUsed:0, over:false, overT:0, collapse:false,
+    hatchVented:false, thermal:false, thermalBatt:100,
+    hose:{connected:true,at:'truck',floor:def.ground,pattern:'stream',spraying:false},
+    ext:6, // extinguisher seconds
+    ladder:{f:def.ladder[0],c:def.ladder[1],tipX:0,tipY:0,fromX:0,fromY:0,moveT:1},
+    action:null, particles:[], floaters:[], shake:0, flash:0,
+    warned:{struct60:false,struct35:false,struct20:false,air:false},
+    player:{x:210,y:streetY,floor:def.ground,face:1,crouch:false,outside:true,air:100,health:100,
+      carrying:null,walk:0,moving:false,stairCD:0,heatWarn:0},
+    rescuedCount:0, lostCount:0, callBeepT:0, creakT:4, passT:0,
+  };
+  victims.forEach(v=>{ const r=roomRect(v.f,v.c); v.x=r.x+r.w*(0.35+ (v.id%3)*0.16); v.y=floorBottom(v.f); });
+  const lt=windowPos(G.ladder.f,G.ladder.c);
+  G.ladder.tipX=G.ladder.fromX=lt.x; G.ladder.tipY=G.ladder.fromY=lt.y;
+  screen='playing';
+  hoseMode=false; autoGoal=null; autoMove=0; pendingDoor=null; choiceDoor=null;
+  returnAfterExit=false; returnTimer=0; forceStandT=0; aim.down=false;
+  const dc=document.getElementById('doorChoice'); if(dc) dc.classList.remove('on');
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
+  radio(def.dispatch);
+  setPrompt('Tap the front door to go in — or tap a room and he will find his way there.');
+  updateHUD(true);
+}
+function colW(){ return BW/G.cols; }
+function floorBottom(f){ return G.streetY-(f-G.ground)*G.fh; }
+function roomRect(f,c){ return {x:BX+c*colW(), y:floorBottom(f)-G.fh, w:colW(), h:G.fh}; }
+function windowPos(f,c){ const r=roomRect(f,c); return {x:r.x+r.w*0.72, y:r.y+G.fh*0.42}; }
+function bulkX(){ return BX+2.5*colW(); } // cellar doors, street side, over the Workshop
+function playerRoom(){
+  const p=G.player;
+  if(p.outside||p.x<BX-4) return null;
+  const c=clamp(Math.floor((p.x-BX)/colW()),0,G.cols-1);
+  return G.rooms[p.floor][c];
+}
+function roomOf(v){ return G.rooms[v.floor!==undefined?v.floor:v.f][clamp(Math.floor((v.x-BX)/colW()),0,G.cols-1)]; }
+function radio(msg){ document.getElementById('radioText').textContent=msg; sfx.radio(); }
+let lastPrompt='';
+function setPrompt(html){ if(html!==lastPrompt){ lastPrompt=html; document.getElementById('prompt').innerHTML=html; } }
+function floater(x,y,text,color){ G.floaters.push({x,y,text,color:color||'#f5c518',t:0}); }
+
+
+/* ================= TAP-FIRST CONTROLS ================= */
+function setGoal(x,floor,opts){
+  opts=opts||{};
+  autoGoal={x:clamp(x,36,BX+BW+24),floor:clamp(floor,0,G.levels-1),outside:!!opts.outside,
+    onArrive:opts.onArrive||null,label:opts.label||'Heading there'};
+  if(opts.exit) returnAfterExit=true;
+}
+function cancelAuto(){
+  autoGoal=null; autoMove=0; returnAfterExit=false; returnTimer=0;
+  if(pendingDoor&&!choiceDoor){ pendingDoor.cancelled=true; pendingDoor=null; }
+}
+function remainingInside(){
+  return G.victims.filter(v=>v.state==='hidden'||v.state==='waiting'||v.state==='following');
+}
+function maybeAutoReturn(afterRefill){
+  if(!G||!returnAfterExit||autoGoal||G.action||choiceDoor) return;
+  const p=G.player;
+  if(p.carrying||guidingHere().length) return;
+  if(!p.outside){ returnAfterExit=false; return; } // already inside (aerial/roof extract)
+  if(!remainingInside().length){ returnAfterExit=false; return; }
+  if(p.air<=40&&!afterRefill) return; // hint will send him to the truck
+  returnAfterExit=false; returnTimer=0.9;
+}
+function startExit(){
+  if(!G||screen!=='playing') return;
+  hoseMode=false; aim.down=false;
+  const p=G.player, guides=guidingHere();
+  // nearest safe route out: street vs aerial window vs roof hatch,
+  // weighing travel, floor changes, fire/smoke at the exit, and guides keeping up
+  const travel=(tx,tf)=>{
+    let d;
+    if(tf===p.floor) d=Math.abs(tx-p.x);
+    else d=Math.abs(p.x-(BX+46))+Math.abs(tf-p.floor)*190+Math.abs(tx-(BX+46));
+    return d;
+  };
+  const hazard=r=>r?(r.fire*300+r.smoke*2.2):0;
+  const guidePenalty=guides.length?300:0; // guides lag on stairs/ladders; carrying is fine
+  const cands=[{kind:'street',x:238,f:G.ground,
+    cost:travel(238,G.ground)+hazard(G.rooms[G.ground][0])*0.5}];
+  if(G.ground>0&&p.floor<=G.ground&&!p.outside){
+    cands.push({kind:'cellar doors',x:bulkX(),f:0,
+      cost:travel(bulkX(),0)+hazard(G.rooms[0][2])*0.5});
+  }
+  if(G.ladder.moveT>=1&&(G.levels===1||G.ladder.f>G.ground)){
+    const wp=windowPos(G.ladder.f,G.ladder.c);
+    cands.push({kind:'aerial ladder',x:wp.x,f:G.ladder.f,
+      cost:travel(wp.x,G.ladder.f)+hazard(G.rooms[G.ladder.f][G.ladder.c])+guidePenalty});
+  }
+  if(G.levels>1){
+    cands.push({kind:'roof ladder',x:BX+46,f:G.levels-1,
+      cost:travel(BX+46,G.levels-1)+hazard(G.rooms[G.levels-1][0])+guidePenalty});
+  }
+  cands.sort((a,b)=>a.cost-b.cost);
+  const best=cands[0];
+  if(best.kind==='street'){
+    setGoal(238,G.ground,{exit:true,outside:true,label:'Taking them out to the street'});
+    radio('Coming out the street door — clear the doorway!');
+  }else if(best.kind==='cellar doors'){
+    setGoal(bulkX(),0,{exit:true,label:'Taking them out the cellar doors',
+      onArrive:()=>climbBulkheadUp(null)});
+    radio('Coming up the cellar stairs — clear the bulkhead!');
+  }else{
+    const how=best.kind;
+    setGoal(best.x,best.f,{exit:true,label:'Taking them out via the '+how+' (nearest safe exit)',
+      onArrive:()=>extractVia(how)});
+    radio('Nearest safe way out is the '+how+' — heading there.');
+  }
+}
+function makeDn(bx){
+  const p=G.player;
+  if(bx===BX) return {kind:'ext',door:G.extDoor,x:BX,
+    beyond:p.outside?G.rooms[G.ground][0]:null, here:p.outside?null:G.rooms[G.ground][0]};
+  const c=Math.round((bx-BX)/colW())-1;
+  return {kind:'int',c,door:G.doors[p.floor+':'+c],x:bx,
+    beyond:p.x<bx?G.rooms[p.floor][c+1]:G.rooms[p.floor][c],
+    here:p.x<bx?G.rooms[p.floor][c]:G.rooms[p.floor][c+1]};
+}
+function restoreGoal(cont){
+  if(cont) setGoal(cont.x,cont.floor,{onArrive:cont.onArrive,label:cont.label,outside:cont.outside});
+}
+function startDoorSequence(dn,cont){
+  if(pendingDoor||choiceDoor||G.action) return;
+  pendingDoor={dn,cont,cancelled:false};
+  autoGoal=null; autoMove=0;
+  if(!dn.door.checked){
+    sfx.check();
+    startAction('check',0.75,'Checking the door for heat…',()=>{
+      if(!pendingDoor||pendingDoor.cancelled) return;
+      dn.door.checked=true; evaluateDoor();
+    });
+  }else evaluateDoor();
+}
+function evaluateDoor(){
+  const pd=pendingDoor; if(!pd) return;
+  const dn=pd.dn, beyond=dn.beyond, hot=roomHot(beyond);
+  floater(dn.x,floorBottom(G.player.floor)-104,hot?'DOOR HOT':'SAFE',hot?'#e63946':'#43c465');
+  if(hot&&beyond&&!beyond.vented){
+    choiceDoor=pd;
+    document.getElementById('doorChoiceTitle').textContent='That door is HOT';
+    document.getElementById('doorChoiceText').textContent=
+      'Fire in the '+beyond.name+' on the other side. Vent it first from the aerial, or open anyway and risk a backdraft blowing back over you.';
+    document.getElementById('doorChoice').classList.add('on');
+    radio('Hot door to the '+beyond.name+'. Your call: vent first, or open anyway.');
+    sfx.alarm();
+  }else{
+    openDoor(dn);
+    pendingDoor=null;
+    restoreGoal(pd.cont);
+  }
+}
+function resolveDoorChoice(ventFirst){
+  if(!choiceDoor) return;
+  const pd=choiceDoor; choiceDoor=null;
+  document.getElementById('doorChoice').classList.remove('on');
+  const beyond=pd.dn.beyond;
+  if(ventFirst&&beyond){
+    if(beyond.c>=1&&(G.levels===1||beyond.f>G.ground)) setLadder(beyond.f,beyond.c);
+    radio(beyond.f<G.ground?'Crew venting the '+beyond.name+' from the cellar doors — hold your position.':'Crew taking the '+beyond.name+' window from outside — hold your position.');
+    startAction('ventwait',3,'Crew venting the '+beyond.name+' window…',()=>{
+      if(pd.cancelled) return;
+      if(!beyond.vented){ beyond.vented=true; sfx.glass();
+        floater(windowPos(beyond.f,beyond.c).x,windowPos(beyond.f,beyond.c).y-52,'VENTED','#4aa8e0'); }
+      radio(beyond.name+' vented — smoke lifting, fire fed with oxygen. Door is yours, stay low.');
+      openDoor(pd.dn);
+      pendingDoor=null;
+      restoreGoal(pd.cont);
+    });
+  }else{
+    forceStandT=1.4; // he opens it standing — the risk you chose
+    const willBackdraft=beyond&&!beyond.vented&&beyond.fire>=2&&beyond.smoke>64;
+    openDoor(pd.dn);
+    if(!willBackdraft&&beyond&&(beyond.fire>=2||beyond.smoke>72)){
+      G.player.health-=5; G.player.air-=5; G.flash=Math.max(G.flash,0.55);
+      if(pd.dn.here) pd.dn.here.smoke=Math.min(100,pd.dn.here.smoke+26);
+      floater(G.player.x,G.player.y-120,beyond.fire>=2?'HEAT BLAST!':'SMOKE BLAST!','#f4842c');
+      radio('Heat and smoke rolled out over you — through, but it cost you. Venting first avoids that.');
+    }
+    pendingDoor=null;
+    restoreGoal(pd.cont);
+  }
+}
+// If a closed door blocks the way to targetX on this floor, head to it and
+// start the heat-check sequence. Returns true when it has taken over movement.
+function routeWithinFloor(targetX,cont){
+  const p=G.player;
+  if(p.outside) return false;
+  const bounds=[];
+  if(p.floor===G.ground) bounds.push(BX);
+  for(let c=0;c<G.cols-1;c++) bounds.push(BX+(c+1)*colW());
+  for(const bx of bounds){
+    const door=bx===BX?G.extDoor:G.doors[p.floor+':'+(Math.round((bx-BX)/colW())-1)];
+    if(door.open) continue;
+    const crosses=(p.x<bx&&targetX>bx)||(p.x>bx&&targetX<bx);
+    if(!crosses) continue;
+    if(Math.abs(p.x-bx)<50){ startDoorSequence(makeDn(bx),cont); return true; }
+    autoMove=Math.sign((bx+(p.x<bx?-34:34))-p.x);
+    return true;
+  }
+  return false;
+}
+function updateAuto(dt){
+  autoMove=0;
+  if(returnTimer>0&&!autoGoal&&!G.action){
+    returnTimer-=dt;
+    if(returnTimer<=0&&remainingInside().length){
+      const rem=remainingInside();
+      if(G.ground>0&&rem.every(v=>v.floor<G.ground))
+        setGoal(bulkX(),G.ground,{outside:true,label:'Heading back in through the cellar doors',onArrive:()=>climbBulkheadDown(null)});
+      else setGoal(BX+78,G.ground,{label:'Heading back inside — tap a room to search'});
+    }
+  }
+  maybeAutoReturn(false);
+  if(!autoGoal||G.action||choiceDoor||pendingDoor) return;
+  const p=G.player, g=autoGoal;
+  // outside -> basement: always via the cellar doors, never through a burning ground floor
+  if(G.ground>0&&p.outside&&!g.outside&&g.floor<G.ground){
+    if(Math.abs(p.x-bulkX())>16){ autoMove=Math.sign(bulkX()-p.x); return; }
+    const cont=g; autoGoal=null; climbBulkheadDown(cont); return;
+  }
+  // basement -> outside: up the cellar stairs (doors on the way still get checked)
+  if(G.ground>0&&!p.outside&&g.outside&&p.floor<G.ground){
+    if(p.floor===0&&Math.abs(p.x-bulkX())<18){ const cont=g; autoGoal=null; climbBulkheadUp(cont); return; }
+    if(routeWithinFloor(bulkX(),g)) return;
+    autoMove=Math.sign(bulkX()-p.x); return;
+  }
+  // outside -> inside (ground or above): walk the street to the front door, check it, go in
+  if(p.outside&&!g.outside){
+    const ax=BX-34;
+    if(p.x<ax-14||p.x>BX+44){ autoMove=Math.sign(ax-p.x); return; }
+    if(G.extDoor.open){ autoMove=1; return; }
+    startDoorSequence(makeDn(BX),g); return;
+  }
+  if(!p.outside&&g.floor!==p.floor&&p.x>=BX&&p.x<=BX+94){
+    if(p.stairCD<=0){
+      p.floor+=Math.sign(g.floor-p.floor); p.stairCD=0.38;
+      noiseHit(.15,240,.1,'lowpass');
+    }
+    return;
+  }
+  if(!!g.outside===!!p.outside&&g.floor===p.floor&&Math.abs(p.x-g.x)<16){
+    const done=g.onArrive; autoGoal=null;
+    if(done) done();
+    return;
+  }
+  let targetX=(g.floor!==p.floor)?BX+46:g.x;
+  // inside, goal is out on the street past the building: exit the front door first
+  if(!p.outside&&g.outside&&g.x>BX&&p.floor>=G.ground)
+    targetX=p.floor>G.ground?BX+46:BX-44;
+  if(routeWithinFloor(targetX,g)) return;
+  if(Math.abs(targetX-p.x)>6) autoMove=Math.sign(targetX-p.x);
+}
+function floorAtY(y){
+  for(let f=G.levels-1;f>=0;f--)
+    if(y>floorBottom(f)-G.fh-26&&y<=floorBottom(f)+16) return f;
+  return y>G.streetY?G.ground:G.levels-1;
+}
+function handleTap(pt){
+  if(!G||screen!=='playing'||G.over||choiceDoor) return;
+  initAudio();
+  if(G.action){
+    if(['search','check','ventwait'].includes(G.action.type)){
+      G.action=null;
+      if(pendingDoor){ pendingDoor.cancelled=true; pendingDoor=null; }
+    }else return; // mid-climb / refill / extract: let it finish
+  }
+  hoseMode=false; aim.down=false;
+  const p=G.player;
+  const carrying=p.carrying, guides=guidingHere();
+  // truck: refill
+  if(pt.x<308&&pt.y>G.streetY-148){
+    setGoal(208,G.ground,{outside:true,exit:!!(carrying||guides.length),label:'Heading to the truck',
+      onArrive:()=>{ if(p.air<97||!G.hose.connected||G.ext<5.5||G.thermalBatt<60||p.health<70) doRefill();
+        else { setPrompt('Air full, line connected. Tap the building to go back in.'); maybeAutoReturn(true); } }});
+    return;
+  }
+  // hydrant: connect / charge the line
+  if(pt.x>=308&&pt.x<362&&pt.y>G.streetY-70){
+    setGoal(302,G.ground,{outside:true,exit:!!(carrying||guides.length),label:'Heading to the hydrant',
+      onArrive:()=>{ G.hose.connected=true; G.hose.at='truck'; G.hose.floor=G.ground;
+        radio('Line charged off the hydrant. Tap HOSE, then press on the fire.'); }});
+    return;
+  }
+  // aerial ladder (outside stretch): climb it / come down it
+  const ladA={x:150,y:G.streetY-112}, ladB={x:G.ladder.tipX,y:G.ladder.tipY};
+  const ladD=(()=>{ const vx=ladB.x-ladA.x,vy=ladB.y-ladA.y;
+    const t=clamp(((pt.x-ladA.x)*vx+(pt.y-ladA.y)*vy)/Math.max(1,vx*vx+vy*vy),0,1);
+    return dist(pt.x,pt.y,ladA.x+vx*t,ladA.y+vy*t); })();
+  if(ladD<30&&pt.x<BX-30&&G.ladder.moveT>=1){
+    if(p.outside) setGoal(302,G.ground,{outside:true,label:'Heading to the aerial ladder',onArrive:climbLadderUp});
+    return;
+  }
+  // occupant
+  let bestV=null,bestD=1e9;
+  G.victims.forEach(v=>{
+    if(v.state!=='waiting'&&v.state!=='following') return;
+    if(Math.abs(pt.x-v.x)<64&&pt.y>v.y-118&&pt.y<v.y+16){
+      const d=Math.abs(pt.x-v.x); if(d<bestD){bestD=d;bestV=v;}
+    }
+  });
+  if(bestV){
+    if(bestV.state==='following'){ setPrompt(bestV.name+' is following you — tap <b>EXIT</b> to take them out.'); return; }
+    if(carrying){ setPrompt('Hands full with '+carrying.name+' — tap <b>EXIT</b> first, then come back.'); return; }
+    const v=bestV;
+    setGoal(v.x,v.floor,{label:'Going to '+v.name,
+      onArrive:()=>{ if(v.state==='waiting'&&!p.carrying) takeVictim(v); }});
+    return;
+  }
+  // call bubble of a hidden occupant -> search that room
+  const hid=G.victims.find(v=>v.state==='hidden'&&v.bubbleT>0&&Math.abs(pt.x-v.x)<62&&Math.abs(pt.y-(v.y-126))<52);
+  if(hid){
+    const r=G.rooms[hid.f][hid.c];
+    setGoal(roomRect(r.f,r.c).x+colW()*0.45,r.f,{label:'Searching toward the calls',
+      onArrive:()=>{ if(!p.carrying&&!r.searched) searchRoom(r); }});
+    return;
+  }
+  // cellar doors (bulkhead) on the street side — the basement's own entrance
+  if(G.ground>0&&Math.abs(pt.x-bulkX())<78&&Math.abs(pt.y-(G.streetY+2))<36){
+    if(!p.outside&&p.floor<G.ground)
+      setGoal(bulkX(),0,{exit:!!(carrying||guides.length),label:'Heading out the cellar doors',
+        onArrive:()=>climbBulkheadUp(null)});
+    else
+      setGoal(bulkX(),G.ground,{outside:true,label:'Heading to the cellar doors',
+        onArrive:()=>climbBulkheadDown(null)});
+    return;
+  }
+  // roof hatch
+  const topY=floorBottom(G.levels-1)-G.fh;
+  if(G.levels>1&&Math.abs(pt.x-(BX+48))<76&&Math.abs(pt.y-(topY-36))<54){
+    if(carrying||guides.length)
+      setGoal(BX+46,G.levels-1,{exit:true,label:'Taking them up to the roof ladder',
+        onArrive:()=>extractVia('roof ladder')});
+    else
+      setGoal(BX+46,G.levels-1,{label:'Going up to the roof hatch',
+        onArrive:()=>{ if(!G.hatchVented) ventHere(); else setPrompt('Roof hatch is already venting smoke.'); }});
+    return;
+  }
+  // window
+  for(let f=0;f<G.levels;f++)for(let c=0;c<G.cols;c++){
+    const wp=windowPos(f,c);
+    if(Math.abs(pt.x-wp.x)>48||Math.abs(pt.y-wp.y)>54) continue;
+    const r=G.rooms[f][c];
+    if((carrying||guides.length)&&f===G.ladder.f&&c===G.ladder.c&&G.ladder.moveT>=1&&(G.levels===1||f>G.ground)){
+      setGoal(wp.x,f,{exit:true,label:'Taking them to the aerial ladder window',
+        onArrive:()=>extractVia('aerial ladder')});
+    }else if(!p.outside){
+      setGoal(clamp(wp.x,roomRect(f,c).x+24,roomRect(f,c).x+colW()-24),f,
+        {label:'Going to vent the '+r.name+' window',
+         onArrive:()=>{ if(r.vented) setPrompt('The '+r.name+' window is already vented.');
+           else if(carrying) setPrompt('Hands full — tap <b>EXIT</b> to get '+carrying.name+' out first.');
+           else ventHere(); }});
+    }else if(c>=1&&(G.levels===1||f>G.ground)){
+      setLadder(f,c);
+      setPrompt('Aerial swinging to the '+r.name+' window. Tap it again once set to climb, or tap the ladder.');
+    }else{
+      // ground/basement window from outside: crew vents it
+      if(r.vented){ setPrompt('The '+r.name+' window is already vented.'); return; }
+      setGoal(f<G.ground?bulkX():BX-64,G.ground,{outside:true,label:'Crew venting the '+r.name+' window',
+        onArrive:()=>startAction('ventwait',1.6,'Crew venting the '+r.name+' window…',()=>{
+          r.vented=true; sfx.glass();
+          radio(r.name+' window vented from outside — smoke clearing'+(r.fire>0?', fire getting oxygen.':'.'));
+        })});
+    }
+    return;
+  }
+  // door
+  const doorFloors=[]; for(let f=0;f<G.levels;f++) doorFloors.push(f);
+  for(const f of doorFloors){
+    const bounds=f===G.ground?[BX]:[];
+    for(let c=0;c<G.cols-1;c++) bounds.push(BX+(c+1)*colW());
+    for(const bx of bounds){
+      if(Math.abs(pt.x-bx)>44||pt.y<floorBottom(f)-104||pt.y>floorBottom(f)+14) continue;
+      const door=bx===BX?G.extDoor:G.doors[f+':'+(Math.round((bx-BX)/colW())-1)];
+      const fromRight=(p.floor===f&&p.x>bx);
+      const approachX=bx+(fromRight?38:-38), stepX=bx+(fromRight?-56:56);
+      if(door.open){ setGoal(stepX,f,{label:'Heading through the doorway'}); return; }
+      setGoal(approachX,f,{label:'Going to check that door',
+        onArrive:()=>startDoorSequence(makeDn(bx),{x:stepX,floor:f,label:'Stepping through'})});
+      return;
+    }
+  }
+  // standpipe
+  if(G.levels>1&&Math.abs(pt.x-(BX+54))<44&&pt.x>BX){
+    const f=floorAtY(pt.y);
+    setGoal(BX+54,f,{label:'Going to the standpipe',
+      onArrive:()=>{ if(carrying) setPrompt('Hands full — get '+carrying.name+' out first.');
+        else if(p.air<72) swapBottle();
+        else if(G.hose.connected&&G.hose.at==='standpipe'&&G.hose.floor===f)
+          setPrompt('Line connected, air fine. Tap <b>HOSE</b> to spray.');
+        else connectStandpipe(); }});
+    return;
+  }
+  // street / sidewalk (including in front of the building, by the cellar doors)
+  if(pt.x<BX-4||(pt.y>=G.streetY-22&&pt.y<=G.streetY+36)){
+    setGoal(clamp(pt.x,64,BX+BW+20),G.ground,
+      {outside:true,exit:!!(carrying||guides.length),label:(carrying||guides.length)?'Taking them out to the street':'Heading outside'});
+    return;
+  }
+  // room: go there, search it if needed
+  if(pt.x>=BX&&pt.x<=BX+BW){
+    const f=floorAtY(pt.y), c=clamp(Math.floor((pt.x-BX)/colW()),0,G.cols-1);
+    const r=G.rooms[f][c], rc=roomRect(f,c);
+    const needSearch=!r.searched||G.victims.some(v=>v.state==='hidden'&&v.f===f&&v.c===c);
+    setGoal(rc.x+colW()*0.45,f,{label:'Heading to the '+r.name+((p.outside&&f<G.ground)?' — in through the cellar doors':''),
+      onArrive:()=>{ if(needSearch&&!p.carrying&&!r.searched) searchRoom(r);
+        else if(needSearch&&p.carrying) setPrompt('Hands full — tap <b>EXIT</b>, then come back and search the '+r.name+'.'); }});
+    return;
+  }
+  setGoal(pt.x,p.floor,{label:'Heading there'});
+}
+function updateHint(){
+  if(!G||screen!=='playing') return;
+  const p=G.player;
+  if(choiceDoor){ setPrompt('That door is <b>HOT</b> — vent first, or open anyway and risk a backdraft.'); return; }
+  if(hoseMode){ setPrompt(G.hose.spraying
+    ? 'Spraying <b>'+G.hose.pattern+'</b> — keep it on the fire, the water doesn\'t run out.'
+    : '<b>HOSE ON</b> — press and hold on the fire to spray. Quick tap anywhere to move instead.'); return; }
+  if(G.action){ setPrompt(G.action.label); return; }
+  if(returnTimer>0){ setPrompt('Heading back inside — tap <b>STOP</b> to stay out, or tap the truck to refill.'); return; }
+  if(autoGoal){ setPrompt(autoGoal.label+' — tap anywhere else to change course.'); return; }
+  if(p.carrying){ setPrompt('Carrying '+p.carrying.name+' — tap <b>EXIT</b> or the street to take them out.'); return; }
+  const guides=guidingHere();
+  if(guides.length){ setPrompt(guides.map(v=>v.name).join(' and ')+' following you — tap <b>EXIT</b> to lead them out.'); return; }
+  if(!p.outside&&p.air<32){
+    setPrompt(p.floor<G.ground
+      ? 'Air low — the <b>cellar doors</b> are your way out, then tap the truck to refill.'
+      : 'Air low — tap the <b>truck</b> to refill, or a stairwell <b>standpipe</b> for a spare bottle.');
+    return;
+  }
+  if(p.outside&&p.air<60){ setPrompt('Air at '+Math.round(p.air)+'% — tap the <b>truck</b> to refill before going back in.'); return; }
+  const inside=G.victims.filter(v=>v.state==='waiting'||v.state==='hidden');
+  if(inside.length){
+    const floorName=f=>f<G.ground?'basement':f===G.ground?'ground floor':f===G.ground+1?'second floor':'third floor';
+    // most urgent first: worst condition, fire in the room — but a fully involved
+    // room is a knockdown job, so a reachable rescue outranks it
+    const score=v=>{ const r=G.rooms[v.floor][v.c];
+      return v.cond-r.fire*16+(r.fire>=3?55:0)-(v.state==='waiting'?8:0)+dist(p.x,p.y,v.x,v.y)/60; };
+    inside.sort((a,b)=>score(a)-score(b));
+    const v=inside[0], r=G.rooms[v.floor][v.c];
+    const route=(v.floor<G.ground&&p.outside)?' <b>Cellar doors</b> on the street side get you in — tap them or tap the room.':'';
+    const fireNote=r.fire>=3?' That room is fully involved — knock it down with the hose or vent it first.'
+      :r.fire>=1?' Fire in that room — go now, or knock it down first.':'';
+    if(v.state==='waiting')
+      setPrompt('Tap <b>'+v.name+'</b> ('+r.name+', '+floorName(v.floor)+') to '+
+        (['child','injured','pet'].includes(v.kind)?'carry them out.':'guide them out.')+route+fireNote);
+    else
+      setPrompt('Calls from the <b>'+r.name+'</b> ('+floorName(v.floor)+') — '+v.name+' is in there. Tap the room to search it.'+route+fireNote);
+    return;
+  }
+  let fireRoom=null;
+  for(let f=0;f<G.levels;f++)for(let c=0;c<G.cols;c++)
+    if(G.rooms[f][c].fire>0&&(!fireRoom||G.rooms[f][c].fire>fireRoom.fire)) fireRoom=G.rooms[f][c];
+  if(fireRoom&&G.hose.connected){ setPrompt('Fire in the '+fireRoom.name+' — tap <b>HOSE</b>, then press and hold on the flames.'); return; }
+  if(fireRoom){ setPrompt('Line is down — tap a <b>standpipe</b> or the truck to reconnect, then hose the '+fireRoom.name+'.'); return; }
+  setPrompt('Tap a room to search it, or tap the truck to refill.');
+}
+
+/* ================= ACTIONS & CONTEXT ================= */
+function startAction(type,dur,label,onDone){
+  G.action={type,t:0,dur,label,onDone};
+}
+function doorNear(){
+  const p=G.player;
+  if(p.floor===G.ground && Math.abs(p.x-BX)<40)
+    return {kind:'ext',door:G.extDoor,x:BX,beyond:p.outside?G.rooms[p.floor][0]:null,here:p.outside?null:G.rooms[p.floor][0]};
+  for(let c=0;c<G.cols-1;c++){
+    const bx=BX+(c+1)*colW();
+    if(Math.abs(p.x-bx)<40 && p.x>BX-4)
+      return {kind:'int',c,door:G.doors[p.floor+':'+c],x:bx,
+        beyond:p.x<bx?G.rooms[p.floor][c+1]:G.rooms[p.floor][c],
+        here:p.x<bx?G.rooms[p.floor][c]:G.rooms[p.floor][c+1]};
+  }
+  return null;
+}
+function roomHot(r){ return r && (r.fire>=2 || (r.fire>=1 && r.smoke>72)); }
+function guidingHere(){ return G.victims.filter(v=>v.state==='following'); }
+function atLadderWindow(){
+  const p=G.player, r=playerRoom();
+  if(!r || G.ladder.moveT<1) return false;
+  if(r.f!==G.ladder.f || r.c!==G.ladder.c) return false;
+  if(G.levels>1 && r.f===G.ground) return false;
+  return Math.abs(p.x-windowPos(r.f,r.c).x)<86;
+}
+function atRoofHatch(){
+  const p=G.player;
+  return p.floor===G.levels-1 && !p.outside && p.x>BX && p.x<BX+92 && G.levels>1;
+}
+function openDoor(dn){
+  const p=G.player, beyond=dn.beyond;
+  dn.door.open=true; sfx.door();
+  if(beyond && roomHot(beyond) && !beyond.vented && beyond.fire>=2 && beyond.smoke>64){
+    // backdraft / rollover — always telegraphed by smoke under door + heat
+    G.flash=1; G.shake=14; sfx.boom();
+    if(p.crouch){
+      p.health-=4; p.air-=4;
+      radio('Rollover over your head — staying low just saved you. Vent that room!');
+      floater(p.x,p.y-120,'ROLLOVER!','#f4842c');
+    }else{
+      p.health-=18; p.air-=12; p.x+= (p.x<dn.x?-46:46);
+      radio('Backdraft! You opened a hot door standing up. Check doors, crouch, vent first!');
+      floater(p.x,p.y-120,'BACKDRAFT!','#e63946');
+    }
+    if(dn.here && dn.here.fire===0){ dn.here.fire=1; dn.here.fireHP=18; dn.here.smoke=Math.max(dn.here.smoke,40); }
+  } else if(beyond && beyond.fire>0){
+    radio('Fire in the '+beyond.name+' — '+(beyond.fire===1?'smoldering':beyond.fire===2?'burning':'fully involved')+'.');
+  }
+}
+function searchRoom(r){
+  sfx.search();
+  startAction('search',1.4,'Searching the '+r.name+'…',()=>{
+    r.searched=true;
+    const found=G.victims.filter(v=>v.state==='hidden'&&v.f===r.f&&v.c===r.c);
+    if(found.length){
+      found.forEach(v=>{ v.state='waiting'; v.floor=v.f;
+        floater(v.x,v.y-104,'FOUND: '+v.name,'#43c465'); });
+      radio('Found '+found.map(v=>v.name).join(' and ')+' '+found[0].spot+' in the '+r.name+'!');
+      sfx.pickup();
+    } else {
+      floater(G.player.x,G.player.y-110,r.name+' clear','#b9b2a2');
+    }
+  });
+}
+function takeVictim(v){
+  const p=G.player;
+  if(['child','injured','pet'].includes(v.kind)){
+    p.carrying=v; v.state='carried'; v.floor=p.floor;
+    if(G.hose.connected){ G.hose.connected=false; radio('Line set down — you can\'t work a hose carrying '+v.name+'. Reconnect at a standpipe or the truck.'); }
+    else radio('You\'ve got '+v.name+'. Move — your air burns faster carrying.');
+  }else{
+    v.state='following'; v.floor=p.floor;
+    radio(v.name+': "I\'ll stay right behind you." Guide them out — doors and stairs, keep them close.');
+  }
+  sfx.pickup();
+}
+function rescueVictim(v,how){
+  v.state='rescued'; v.outcome='Rescued'; v.reason='via '+how;
+  G.rescuedCount++;
+  if(G.player.carrying===v) G.player.carrying=null;
+  floater(Math.min(v.x,340),G.streetY-130,v.name+' OUT ✓','#43c465');
+  radio(v.name+' is out, via '+how+'. '+(G.rescuedCount)+' of '+G.victims.length+' accounted for.');
+  sfx.rescued();
+}
+function loseVictim(v,reason){
+  if(v.state==='rescued'||v.state==='lost') return;
+  v.state='lost'; v.outcome='Lost'; v.reason=reason; G.lostCount++;
+  if(G.player.carrying===v) G.player.carrying=null;
+  radio('We lost '+v.name+' — '+reason+'. Keep going, there may still be others.');
+  beep(196,.6,'triangle',.14);
+}
+function extractVia(how,tries){
+  const p=G.player;
+  const list=[];
+  if(p.carrying) list.push(p.carrying);
+  guidingHere().filter(v=>v.floor===p.floor&&Math.abs(v.x-p.x)<240).forEach(v=>list.push(v));
+  if(!list.length){
+    if(guidingHere().length&&(tries||0)<10){
+      startAction('extract',0.8,'Waiting for them to reach you…',()=>extractVia(how,(tries||0)+1));
+    }else if(guidingHere().length){
+      radio('They cannot reach this exit — taking the street instead.');
+      startExit();
+    }
+    return;
+  }
+  startAction('extract',1.5,'Getting them onto the '+how+'…',()=>{
+    list.forEach(v=>{ v.x=how==='aerial ladder'?windowPos(G.ladder.f,G.ladder.c).x:p.x; rescueVictim(v,how); });
+  });
+}
+function climbLadderDown(){
+  startAction('climb',0.9,'Climbing down the aerial…',()=>{
+    const p=G.player; p.x=300; p.floor=G.ground; p.y=G.streetY; p.outside=true;
+  });
+}
+function climbBulkheadDown(cont){
+  startAction('climb',1.1,'Climbing down the cellar stairs…',()=>{
+    const p=G.player;
+    p.floor=0; p.x=bulkX(); p.y=floorBottom(0); p.outside=false;
+    const r=G.rooms[0][2];
+    r.smoke=Math.max(0,r.smoke*0.65); // bulkhead open: basement breathes a little
+    radio('Down the cellar stairs into the '+r.name+'.');
+    if(cont) restoreGoal(cont);
+  });
+}
+function climbBulkheadUp(cont){
+  startAction('climb',1.1,'Climbing up the cellar stairs…',()=>{
+    const p=G.player, list=[];
+    if(p.carrying) list.push(p.carrying);
+    guidingHere().filter(v=>v.floor<G.ground).forEach(v=>list.push(v));
+    p.floor=G.ground; p.x=bulkX(); p.y=G.streetY; p.outside=true;
+    list.forEach(v=>rescueVictim(v,'the cellar doors'));
+    if(!list.length) radio('Up and out the cellar doors, onto the street.');
+    if(cont) restoreGoal(cont); else maybeAutoReturn(false);
+  });
+}
+function swapBottle(){
+  startAction('connect',1.6,'Swapping a spare air bottle at the standpipe…',()=>{
+    const p=G.player;
+    p.air=100; G.warned.air=false;
+    G.hose.connected=true; G.hose.at='standpipe'; G.hose.floor=p.floor;
+    radio('Spare bottle on, line charged off the standpipe. Full air — keep going.');
+  });
+}
+function climbLadderUp(){
+  startAction('climb',0.9,'Climbing the aerial…',()=>{
+    const p=G.player, wp=windowPos(G.ladder.f,G.ladder.c);
+    p.floor=G.ladder.f; p.x=wp.x; p.y=floorBottom(p.floor); p.outside=false;
+    const r=G.rooms[p.floor][G.ladder.c];
+    if(!r.vented){ r.vented=true; sfx.glass(); radio('Window taken out from the ladder — '+r.name+' is venting.'); }
+  });
+}
+function connectStandpipe(){
+  startAction('connect',1.2,'Connecting to the standpipe…',()=>{
+    G.hose.connected=true; G.hose.at='standpipe'; G.hose.floor=G.player.floor;
+    radio('Line charged off the standpipe, floor '+(G.player.floor-G.ground+1)+'. Full reach up here now.');
+  });
+}
+function doRefill(){
+  startAction('refill',1.4,'Swapping your air bottle at the truck…',()=>{
+    const p=G.player;
+    p.air=100; p.health=Math.min(100,p.health+45); G.thermalBatt=100; G.ext=6;
+    G.hose.connected=true; G.hose.at='truck'; G.hose.floor=G.ground;
+    G.warned.air=false;
+    radio('Fresh bottle, line reconnected at the truck. Back in you go.');
+    maybeAutoReturn(true);
+  });
+}
+function ventHere(){
+  if(!G||G.action||screen!=='playing') return;
+  const p=G.player, r=playerRoom();
+  if(atRoofHatch() && !G.hatchVented){
+    G.hatchVented=true; sfx.glass();
+    radio('Roof hatch open — smoke is lifting off the top floor. Watch the fire below it, oxygen feeds flame.');
+    return;
+  }
+  if(!r){ setPrompt('Nothing to vent out here.'); return; }
+  if(r.vented){ setPrompt('The '+r.name+' window is already vented.'); return; }
+  r.vented=true; sfx.glass();
+  for(let i=0;i<16;i++) G.particles.push({type:'glass',x:windowPos(r.f,r.c).x,y:windowPos(r.f,r.c).y,
+    vx:(Math.random()-0.5)*160,vy:Math.random()*80,t:0,life:.8});
+  radio(r.fire>0 ? 'Window vented in the '+r.name+' — smoke clearing, but the fire just got oxygen. Be ready with water.'
+                 : 'Window vented in the '+r.name+' — smoke is clearing out.');
+}
+function setLadder(f,c){
+  if(G.ladder.f===f&&G.ladder.c===c&&G.ladder.moveT>=1) return;
+  G.ladder.fromX=G.ladder.tipX; G.ladder.fromY=G.ladder.tipY;
+  G.ladder.f=f; G.ladder.c=c; G.ladder.moveT=0;
+  radio('Truck operator swinging the aerial to the '+G.rooms[f][c].name+' window — give it a few seconds.');
+  beep(740,.12,'square',.05); beep(740,.12,'square',.05,.2);
+}
+function draggedOut(why){
+  const p=G.player;
+  if(p.carrying){ const v=p.carrying; v.state='waiting'; v.x=p.x; v.floor=p.floor; v.f=p.floor;
+    v.c=clamp(Math.floor((v.x-BX)/colW()),0,G.cols-1); v.y=floorBottom(p.floor); p.carrying=null; }
+  p.x=210; p.floor=G.ground; p.y=G.streetY; p.air=65; p.outside=true;
+  p.health=Math.max(35,p.health-22); G.time+=45; G.warned.air=false;
+  G.hose.connected=true; G.hose.at='truck'; G.hose.floor=G.ground;
+  G.flash=0.7; sfx.pass();
+  radio(why+' The rescue team dragged you out. +45 seconds, fresh-ish bottle at 65%. Anyone you were carrying is still inside.');
+}
+
+/* ================= UPDATE ================= */
+function connPoint(){
+  return G.hose.at==='truck' ? {x:252,y:G.streetY-64} : {x:BX+54,y:floorBottom(G.hose.floor)-64};
+}
+function update(dt){
+  if(screen!=='playing'||!G) return;
+  const p=G.player;
+  if(!G.over) G.time+=dt;
+  G.flash=Math.max(0,G.flash-dt*1.6); G.shake=Math.max(0,G.shake-dt*26);
+
+  // ladder swing
+  if(G.ladder.moveT<1){
+    G.ladder.moveT=Math.min(1,G.ladder.moveT+dt/3);
+    const t=G.ladder.moveT, e=t*t*(3-2*t), wp=windowPos(G.ladder.f,G.ladder.c);
+    G.ladder.tipX=lerp(G.ladder.fromX,wp.x,e);
+    G.ladder.tipY=lerp(G.ladder.fromY,wp.y,e)-Math.sin(t*Math.PI)*36;
+    if(G.ladder.moveT>=1) radio('Aerial is set at the '+G.rooms[G.ladder.f][G.ladder.c].name+' window.');
+  }
+
+  // timed action
+  if(G.action){
+    const a=G.action; a.t+=dt;
+    if(a.t>=a.dur){ G.action=null; a.onDone&&a.onDone(); }
+  }
+
+  // ---- movement: tap-to-go, the one scheme on every device ----
+  updateAuto(dt);
+  const wantMove=autoMove;
+  forceStandT=Math.max(0,forceStandT-dt);
+  const roomNow=playerRoom();
+  p.crouch=forceStandT<=0&&!!roomNow&&(roomNow.smoke>34||roomNow.fire>=2);
+  let speed=p.crouch?142:196;
+  if(p.carrying) speed*=0.68;
+  if(G.hose.connected&&!p.outside) speed*=0.92;
+  if(G.action&&(G.action.type==='climb'||G.action.type==='refill'||G.action.type==='extract'||G.action.type==='connect')) speed=0;
+  p.moving=wantMove!==0&&speed>0;
+  if(p.moving){
+    p.face=wantMove;
+    // hose taut
+    if(G.hose.connected){
+      const cp=connPoint(), d=dist(p.x,p.y-50,cp.x,cp.y), reach=G.hose.at==='truck'?660:620;
+      if(d>reach&&Math.sign(wantMove)===Math.sign(p.x-cp.x)) speed*=0.38;
+    }
+    let nx=p.x+wantMove*speed*dt;
+    if(!p.outside){
+      // door collisions (inside only — the street is open)
+      const bounds=[];
+      if(p.floor===G.ground) bounds.push({x:BX,door:G.extDoor});
+      for(let c=0;c<G.cols-1;c++) bounds.push({x:BX+(c+1)*colW(),door:G.doors[p.floor+':'+c]});
+      bounds.forEach(b=>{
+        if(!b.door.open){
+          if(p.x<b.x&&nx>=b.x-15) nx=b.x-15;
+          if(p.x>b.x&&nx<=b.x+15) nx=b.x+15;
+        }
+      });
+    }
+    const minX=(p.outside||p.floor===G.ground)?36:BX+16;
+    p.x=clamp(nx,minX,BX+BW+(p.outside?24:-16));
+    p.walk+=dt*8;
+  }
+  // stairs
+  p.stairCD-=dt;
+  // crossing the front-door threshold flips inside/outside
+  if(p.floor===G.ground){
+    if(!p.outside&&p.x<BX-16) p.outside=true;
+    else if(p.outside&&p.x>BX+16&&p.x<BX+94&&G.extDoor.open&&(!autoGoal||!autoGoal.outside)) p.outside=false;
+  }
+  const targetY=p.outside?G.streetY:floorBottom(p.floor);
+  p.y=lerp(p.y,targetY,Math.min(1,dt*7));
+
+  // rescued by walking out
+  if(p.outside&&p.carrying) rescueVictim(p.carrying,'the street door');
+
+  // ---- air & health ----
+  const r=playerRoom();
+  const inside=!!r;
+  if(inside){
+    let drain=0.42;
+    if(p.carrying) drain+=0.42;
+    if(r.smoke>22) drain+= (r.smoke/100)*(p.crouch?0.38:1.05);
+    if(r.fire>0) drain+=r.fire*0.20;
+    p.air-=drain*dt;
+    if(r.fire===3) p.health-=(p.crouch?1.4:3.0)*dt;
+    else if(r.fire===2) p.health-=(p.crouch?0.25:0.8)*dt;
+  }else{
+    p.health=Math.min(100,p.health+1.6*dt);
+  }
+  if(p.air<=30&&!G.warned.air){ G.warned.air=true; radio('Low-air bell! 30% left — enough to get out from anywhere. Truck, standpipe spare, or cellar doors.'); }
+  if(p.air<=30&&p.air>0){ G.passT-=dt; if(G.passT<=0){ G.passT=1.6; sfx.alarm(); } }
+  if(p.air<=0&&!G.over){ draggedOut('Your bottle ran dry and your PASS alarm went off.'); }
+  else if(p.health<=0&&!G.over){ p.health=30; draggedOut('Heat put you down.'); }
+
+  // ---- hose ----
+  const wantSpray=aim.down&&hoseMode&&G.hose.connected&&!p.carrying&&!G.action;
+  G.hose.spraying=false;
+  if(wantSpray){
+    G.hose.spraying=true;
+    // auto pattern: stream on flames, fog on smoke
+    if(aim.x>BX&&aim.x<BX+BW){
+      const ac=clamp(Math.floor((aim.x-BX)/colW()),0,G.cols-1);
+      let af=G.ground;
+      for(let ff=0;ff<G.levels;ff++) if(aim.y<=floorBottom(ff)&&aim.y>floorBottom(ff)-G.fh) af=ff;
+      G.hose.pattern=G.rooms[af][ac].fire>0?'stream':'fog';
+    }else G.hose.pattern='stream';
+    const fog=G.hose.pattern==='fog';
+    G.waterUsed+=dt*(fog?9:15);
+    const nx=p.x+p.face*26, ny=p.y-(p.crouch?44:66);
+    let ax=aim.x, ay=aim.y; // spray goes where the finger/cursor is — same for touch and mouse
+    const d=dist(nx,ny,ax,ay), maxR=440;
+    if(d>maxR){ ax=nx+(ax-nx)/d*maxR; ay=ny+(ay-ny)/d*maxR; }
+    G.sprayAim={x:ax,y:ay,nx,ny};
+    const cp=connPoint(), reach=G.hose.at==='truck'?660:620;
+    let eff=1; // connected line: full power, never runs out
+    if(dist(p.x,p.y-50,cp.x,cp.y)>reach) eff*=0.25;
+    // room hit
+    if(ax>BX&&ax<BX+BW){
+      const c=clamp(Math.floor((ax-BX)/colW()),0,G.cols-1);
+      let f=G.ground;
+      for(let ff=0;ff<G.levels;ff++) if(ay<=floorBottom(ff)&&ay>floorBottom(ff)-G.fh) f=ff;
+      const hr=G.rooms[f][c];
+      if(fog){ hr.smoke=Math.max(0,hr.smoke-30*eff*dt); if(hr.fire>0)hr.fireHP-=6*eff*dt; }
+      else if(hr.fire>0){ hr.fireHP-=24*eff*dt; hr.smoke=Math.max(0,hr.smoke-9*eff*dt); hr.wet=6; }
+      else hr.wet=6;
+      if(hr.fire>0&&hr.fireHP<=0){ hr.fire=0; hr.fireHP=0; hr.spreadT=0;
+        floater(ax,ay-30,'KNOCKED DOWN','#4aa8e0'); radio('Fire knocked down in the '+hr.name+'. Watch for rekindle next to hot rooms.'); }
+      else if(hr.fire===2&&hr.fireHP<34){ hr.fire=1; }
+      else if(hr.fire===3&&hr.fireHP<78){ hr.fire=2; }
+    }
+    for(let i=0;i<7;i++){
+      const t=Math.random();
+      G.particles.push({type:'water',x:lerp(nx,ax,t)+(Math.random()-0.5)*(fog?44:14),
+        y:lerp(ny,ay,t)+(Math.random()-0.5)*(fog?44:14)+t*t*36,
+        vx:(Math.random()-0.5)*40,vy:60+Math.random()*80,t:0,life:.45});
+    }
+  }
+
+  // ---- thermal ----
+  if(G.thermal){ G.thermalBatt-=2.6*dt; if(G.thermalBatt<=0){ G.thermalBatt=0; G.thermal=false; radio('Thermal camera battery dead — it recharges while off.'); } }
+  else G.thermalBatt=Math.min(100,G.thermalBatt+2.4*dt);
+
+  updateFire(dt);
+  updateVictims(dt);
+
+  // particles & floaters
+  G.particles=G.particles.filter(pt=>{ pt.t+=dt; pt.x+=pt.vx*dt; pt.y+=pt.vy*dt;
+    if(pt.type==='smoke'){ pt.vy-=14*dt; pt.x+=Math.sin(pt.t*2+pt.seed)*12*dt; }
+    return pt.t<pt.life; });
+  G.floaters=G.floaters.filter(fl=>{ fl.t+=dt; fl.y-=26*dt; return fl.t<2.4; });
+
+  // audio levels
+  if(AC&&fireGain){
+    let nearest=1e9;
+    for(let f=0;f<G.levels;f++)for(let c=0;c<G.cols;c++){ const rm=G.rooms[f][c];
+      if(rm.fire>0){ const rr=roomRect(f,c); nearest=Math.min(nearest,dist(p.x,p.y,rr.x+rr.w/2,rr.y+rr.h/2)-rm.fire*60); } }
+    fireGain.gain.value=muted?0:clamp(0.34-nearest/2600,0,0.34);
+    sprayGain.gain.value=muted?0:(G.hose.spraying?0.16:0);
+    if(nearest<520&&Math.random()<dt*7) noiseHit(.06,900+Math.random()*1400,.05,'bandpass'); // crackle pops
+  }
+
+  // decisive endings: if nobody remaining can still be saved, the alarm is
+  // over — crew pulls back and the report says so plainly. No hopeless loops.
+  if(!G.over){
+    const remaining=G.victims.filter(v=>v.state!=='rescued'&&v.state!=='lost');
+    if(remaining.length){
+      let roomsInvolved=0, roomTotal=G.levels*G.cols;
+      for(let f=0;f<G.levels;f++)for(let c=0;c<G.cols;c++)
+        if(G.rooms[f][c].fire>=2) roomsInvolved++;
+      const roomOfV=v=>G.rooms[v.floor][clamp(Math.floor((v.x-BX)/colW()),0,G.cols-1)];
+      const allUnreachable=remaining.every(v=>roomOfV(v).fire>=3&&v.cond<32);
+      const fullyInvolved=roomsInvolved>=Math.ceil(roomTotal*0.75)&&
+        remaining.every(v=>roomOfV(v).fire>=2);
+      if(allUnreachable||fullyInvolved){
+        remaining.forEach(v=>loseVictim(v,fullyInvolved
+          ?'the building was fully involved — crew had to pull back'
+          :'the fire took their room before anyone could reach them'));
+        radio('That is it — nobody left in there can be reached. Crew pulling back. Alarm over.');
+      }
+    }
+  }
+  // end of alarm
+  const accounted=G.rescuedCount+G.lostCount;
+  if(!G.over&&(accounted>=G.victims.length||G.collapse)){
+    G.over=true; G.overT=1.5;
+    radio(G.collapse?'The building is coming down — everybody out, NOW.':'All occupants accounted for. Ladder 9, good work.');
+  }
+  if(G.over){ G.overT-=dt; if(G.overT<=0){ showReport(); } }
+
+  updateHint();
+  updateHUD();
+}
+function updateFire(dt){
+  let structDrain=0;
+  for(let f=0;f<G.levels;f++)for(let c=0;c<G.cols;c++){
+    const r=G.rooms[f][c];
+    // venting clears smoke
+    if(r.vented) r.smoke=Math.max(0,r.smoke-10*dt);
+    if(G.hatchVented&&f===G.levels-1) r.smoke=Math.max(0,r.smoke-6*dt);
+    if(r.fire>0){
+      const growth=(0.20+r.fire*0.24)*r.fuel*(r.vented?1.35:1)*((G.hatchVented&&f===G.levels-1)?1.12:1);
+      r.fireHP=Math.min(130,r.fireHP+growth*dt);
+      if(r.fire===1&&r.fireHP>34){ r.fire=2; radio('Fire is growing in the '+r.name+' — burning now.'); }
+      if(r.fire===2&&r.fireHP>78){ r.fire=3; r.spreadT=0; radio('The '+r.name+' is fully involved! It is eating the structure.'); }
+      r.maxFire=Math.max(r.maxFire,r.fire);
+      r.smoke=Math.min(100,r.smoke+(1.2+r.fire*1.7)*dt);
+      structDrain+=r.fire===3?0.05:r.fire===2?0.01:0;
+      // smoke drift: fast through open doors, slow seep under closed ones (capped)
+      [-1,1].forEach(dc=>{ const nc=c+dc; if(nc<0||nc>=G.cols) return;
+        const door=G.doors[f+':'+Math.min(c,nc)], nr=G.rooms[f][nc];
+        if(door&&door.open) nr.smoke=Math.min(100,nr.smoke+1.4*dt);
+        else if(nr.fire===0) nr.smoke=Math.min(72,nr.smoke+1.6*dt); });
+      // spread: only a fully involved room spreads, only through an open door
+      // or up through the floor — a closed door holds the fire (that's the lesson)
+      if(r.fire===3){
+        r.spreadT+=dt;
+        if(r.spreadT>48){
+          r.spreadT=0;
+          const cand=[];
+          [-1,1].forEach(dc=>{ const nc=c+dc; if(nc<0||nc>=G.cols) return;
+            const nr=G.rooms[f][nc]; if(nr.fire===0&&nr.wet<=0){
+              const door=G.doors[f+':'+Math.min(c,nc)];
+              if(door&&door.open) cand.push({r:nr,w:3}); } });
+          if(f+1<G.levels){ const nr=G.rooms[f+1][c]; if(nr.fire===0&&nr.wet<=0) cand.push({r:nr,w:2}); }
+          if(cand.length){
+            cand.sort((a,b)=>b.w-a.w);
+            const pick=cand[0];
+            pick.r.fire=1; pick.r.fireHP=20; pick.r.smoke=Math.max(pick.r.smoke,36); pick.r.maxFire=Math.max(pick.r.maxFire,1);
+            radio('Fire has spread to the '+pick.r.name+(pick.r.f!==f?' above':'')+'!');
+            floater(roomRect(pick.r.f,pick.r.c).x+colW()/2,roomRect(pick.r.f,pick.r.c).y+34,'FIRE SPREAD','#f4842c');
+          }
+        }
+      }
+      // flashover warning -> event
+      if(r.fire===2&&r.smoke>86&&r.fireHP>70&&!r.vented){
+        r.flashT+=dt;
+        if(r.flashT>1&&Math.random()<dt*0.9) floater(roomRect(f,c).x+colW()/2,roomRect(f,c).y+30,'⚠ FLASHOVER RISK','#e63946');
+        if(r.flashT>=12){
+          r.fire=3; r.fireHP=96; r.smoke=100; r.flashT=0; G.shake=Math.max(G.shake,8); sfx.boom();
+          radio('Flashover in the '+r.name+'! That room just lit all at once.');
+          const pr=playerRoom();
+          if(pr===r){ G.player.health-=G.player.crouch?5:16; G.player.air-=6; }
+        }
+      } else r.flashT=Math.max(0,r.flashT-dt);
+      // flame particles
+      if(Math.random()<dt*(4+r.fire*7)){
+        const rr=roomRect(f,c);
+        G.particles.push({type:'flame',x:rr.x+20+Math.random()*(rr.w-40),y:rr.y+rr.h-8,
+          vx:(Math.random()-0.5)*22,vy:-(46+r.fire*30+Math.random()*40),t:0,life:.7+Math.random()*.5,seed:Math.random()*9});
+      }
+      if(Math.random()<dt*3){
+        const rr=roomRect(f,c);
+        G.particles.push({type:'smoke',x:rr.x+Math.random()*rr.w,y:rr.y+16,
+          vx:(Math.random()-0.5)*16,vy:-8,t:0,life:2.6,seed:Math.random()*9});
+      }
+    }else{
+      r.smoke=Math.max(0,r.smoke-(r.vented?4:0.45)*dt);
+      // heavy smoke pushes into neighboring rooms, under doors included
+      if(r.smoke>45)[-1,1].forEach(dc=>{ const nc=c+dc; if(nc<0||nc>=G.cols) return;
+        const door=G.doors[f+':'+Math.min(c,nc)], nr=G.rooms[f][nc];
+        if(nr.fire===0) nr.smoke=Math.min(72,nr.smoke+(door&&door.open?1.5:0.9)*dt); });
+      r.wet=Math.max(0,r.wet-dt);
+      // heat from a fully involved neighbor: smoke seeps in, but a closed,
+      // unvented room does not ignite — venting into that heat is what lights it
+      if(r.wet<=0){
+        const hotN=[[-0,-1],[0,1],[-1,0],[1,0]].some(([df,dc])=>{
+          const nf=f+df,nc=c+dc; return nf>=0&&nf<G.levels&&nc>=0&&nc<G.cols&&G.rooms[nf][nc].fire===3; });
+        if(hotN){ r.smoke=Math.min(r.vented?100:76,r.smoke+(r.vented?2.4:1.0)*dt);
+          if(r.vented&&r.smoke>90){ r.fire=1; r.fireHP=18; radio('Rekindle in the '+r.name+' — heat from next door lit it again.'); } }
+      }
+    }
+  }
+  if(structDrain>0&&!G.over){
+    G.structure=Math.max(0,G.structure-structDrain*dt);
+    const warn=(key,at,msg)=>{ if(G.structure<=at&&!G.warned[key]){ G.warned[key]=true; radio(msg); sfx.creak(); G.shake=Math.max(G.shake,5);} };
+    warn('struct60',60,'The building is creaking — structure at 60%. Fully involved rooms are chewing through it.');
+    warn('struct35',35,'Dust falling, floors sagging — structure 35%. Start thinking about getting everybody out.');
+    warn('struct20',20,'EVACUATE WARNING — structure under 20%. Collapse is coming. Get out or get them out NOW.');
+    G.creakT-=dt;
+    if(G.structure<55&&G.creakT<=0){ G.creakT=2.5+Math.random()*3; sfx.creak();
+      for(let i=0;i<8;i++) G.particles.push({type:'dust',x:BX+Math.random()*BW,y:floorBottom(G.levels-1)-G.fh+Math.random()*G.fh*G.levels*.6,vx:0,vy:26,t:0,life:1.6}); }
+    if(G.structure<=7){
+      G.collapse=true; G.shake=22; G.flash=1; sfx.boom();
+      G.victims.forEach(v=>{ if(v.state!=='rescued'&&v.state!=='lost') loseVictim(v,'the collapse'); });
+      if(!G.player.outside){ G.player.x=210; G.player.floor=G.ground; G.player.outside=true; G.player.health=Math.max(25,G.player.health-30);
+        radio('Structure failing — crew pulled back and got you clear. The building is coming down.'); }
+    }
+  }
+}
+function updateVictims(dt){
+  const p=G.player;
+  G.victims.forEach(v=>{
+    if(v.state==='rescued'||v.state==='lost') return;
+    if(v.floor===undefined) v.floor=v.f;
+    // position / movement
+    if(v.state==='carried'){ v.x=p.x; v.y=p.y; v.floor=p.floor; }
+    else if(v.state==='following'){
+      const idx=guidingHere().indexOf(v);
+      let tx=p.x-p.face*(44+idx*40);
+      // lagging guide in the basement heads for the cellar stairs and out
+      if(p.outside&&v.floor<G.ground){
+        tx=bulkX();
+        if(Math.abs(v.x-tx)<22){ rescueVictim(v,'the cellar doors'); return; }
+      }
+      const spd=v.kind==='elderly'?126:158;
+      if(v.floor!==p.floor){
+        tx=BX+46;
+        if(Math.abs(v.x-tx)<16){ v.floor=p.floor; }
+      }
+      const dx=tx-v.x;
+      if(Math.abs(dx)>8){
+        // don't walk through closed doors / walls
+        let nx=v.x+Math.sign(dx)*Math.min(Math.abs(dx),spd*dt);
+        const bounds=[];
+        if(v.floor===G.ground) bounds.push({x:BX,door:G.extDoor});
+        for(let c=0;c<G.cols-1;c++) bounds.push({x:BX+(c+1)*colW(),door:G.doors[v.floor+':'+c]});
+        bounds.forEach(b=>{ if(!b.door.open){
+          if(v.x<b.x&&nx>=b.x-13) nx=b.x-13;
+          if(v.x>b.x&&nx<=b.x+13) nx=b.x+13; } });
+        v.face=Math.sign(dx); v.x=clamp(nx,40,BX+BW-16); v.walk+=dt*8;
+      }
+      v.y=lerp(v.y,v.x<BX?G.streetY:floorBottom(v.floor),Math.min(1,dt*7));
+      if(v.x<BX-8&&v.floor===G.ground) rescueVictim(v,'the street door');
+    }else{
+      v.y=floorBottom(v.floor);
+    }
+    if(v.state==='rescued') return;
+    // smoke exposure
+    const inB=v.x>BX-4;
+    if(inB){
+      const c=clamp(Math.floor((v.x-BX)/colW()),0,G.cols-1);
+      const r=G.rooms[v.floor][c];
+      let rate=0;
+      if(r.smoke>26) rate+=(r.smoke-26)/74*0.45*(r.vented?0.55:1);
+      if(r.fire>0) rate+=r.fire*0.30;
+      if(v.state==='carried') rate*=0.4; // your mask / being low helps
+      if(v.state==='following') rate*=0.7;
+      v.cond-=rate*dt;
+      if(v.cond<=0||(r.fire>=3&&v.cond<=9)){ loseVictim(v,r.fire>=2?'the fire':'smoke inhalation'); return; }
+    }
+    // calls for help
+    if(v.state==='hidden'||v.state==='waiting'){
+      v.callT-=dt;
+      const d=dist(p.x,p.y,v.x,v.y);
+      if(v.callT<=0){
+        v.callT=clamp(1.1+d/420,1.2,4.6);
+        v.bubbleT=1.25;
+        if(d<980){ if(v.kind==='pet') sfx.meow(); else sfx.call(d); }
+      }
+    }
+    if(v.bubbleT>0) v.bubbleT-=dt;
+  });
+}
+
+/* ================= HUD & REPORT ================= */
+const $=id=>document.getElementById(id);
+function updateHUD(force){
+  if(!G) return;
+  const p=G.player;
+  $('hShift').textContent=G.def.name;
+  $('hTime').textContent=fmtT(G.time);
+  $('hRescued').textContent=G.rescuedCount+' / '+G.victims.length+(G.lostCount?'  ('+G.lostCount+' lost)':'');
+  $('hAir').textContent=Math.max(0,Math.round(p.air))+'%';
+  $('barAir').style.width=clamp(p.air,0,100)+'%';
+  $('barAir').style.background=p.air<30?'var(--red)':p.air<55?'var(--orange)':'var(--green)';
+  $('chipAir').classList.toggle('warn',p.air<30);
+  $('hHealth').textContent=Math.max(0,Math.round(p.health));
+  $('barHealth').style.width=clamp(p.health,0,100)+'%';
+  $('barHealth').style.background=p.health<35?'var(--red)':'var(--green)';
+  $('chipHealth').classList.toggle('warn',p.health<35);
+  $('hStruct').textContent=Math.round(G.structure)+'%';
+  $('barStruct').style.width=G.structure+'%';
+  $('chipStruct').classList.toggle('warn',G.structure<35);
+  // nearest call direction
+  const p2=G.player;
+  let best=null,bd=1e9;
+  G.victims.forEach(v=>{ if(v.state==='hidden'||v.state==='waiting'){
+    const d=dist(p2.x,p2.y,v.x,v.y); if(d<bd){bd=d;best=v;} } });
+  if(!best) $('hCalls').textContent='—';
+  else{
+    const dx=best.x-p2.x, dy=(best.floor-p2.floor);
+    let arrow=(dy>0?'↑':dy<0?'↓':'')+(dx>60?'→':dx<-60?'←':'');
+    if(!arrow) arrow='●';
+    const loud=bd<220?'LOUD':bd<520?'near':'faint';
+    $('hCalls').textContent=arrow+' '+loud;
+  }
+  const hb=$('btnHose');
+  if(hb){
+    const canHose=G.hose.connected&&!p.carrying;
+    if(!canHose&&hoseMode){ hoseMode=false; aim.down=false; }
+    hb.disabled=!canHose;
+    hb.classList.toggle('on',hoseMode);
+    hb.innerHTML='Hose '+(hoseMode?'ON':'')+'<small>'+
+      (p.carrying?'hands full — carrying':!G.hose.connected?'line down — tap standpipe/truck':
+       hoseMode?'hold to spray · quick tap moves'
+               :'tap, then hold on fire')+'</small>';
+    const tb=$('btnThermal');
+    tb.classList.toggle('on',G.thermal);
+    tb.innerHTML='Thermal '+(G.thermal?'ON':'')+'<small>battery '+Math.round(G.thermalBatt)+'%</small>';
+    const showExit=screen==='playing'&&!!(p.carrying||guidingHere().length);
+    $('btnExit').style.display=showExit?'block':'none';
+    const showStop=screen==='playing'&&!showExit&&!!(autoGoal||returnTimer>0);
+    $('btnStop').style.display=showStop?'block':'none';
+  }
+}
+function showReport(){
+  screen='report';
+  if(fireGain) fireGain.gain.value=0;
+  if(sprayGain) sprayGain.gain.value=0;
+  const total=G.victims.length, saved=G.rescuedCount;
+  let dmg=0,roomCount=G.levels*G.cols;
+  for(let f=0;f<G.levels;f++)for(let c=0;c<G.cols;c++) dmg+=G.rooms[f][c].maxFire/3;
+  const dmgPct=Math.round(dmg/roomCount*100);
+  const timeScore=clamp(1.25-G.time/G.def.target,0,1);
+  const score=(saved/total)*70+timeScore*15+(1-dmgPct/100)*15-(G.collapse?18:0);
+  const grade=score>=88?'S':score>=74?'A':score>=58?'B':score>=40?'C':'D';
+  career.plays++; career.rescues+=saved;
+  const ck=G.shiftNum===0?'endless':('s'+G.shiftNum);
+  if(G.shiftNum===0&&G.alarm>career.bestAlarm)career.bestAlarm=G.alarm;
+  if(!career.best[ck]||score>career.best[ck].score)career.best[ck]={score:Math.round(score),grade};
+  if(saved===total)career.done[ck]=true;
+  ofSaveCareer(); renderCareer();
+  $('repTitle').textContent='Alarm Report — '+G.def.name;
+  $('repGrade').textContent=grade;
+  $('repStats').innerHTML=
+    '<div class="s"><div class="lab">Rescued</div><div class="val">'+saved+' / '+total+'</div></div>'+
+    '<div class="s"><div class="lab">Time</div><div class="val">'+fmtT(G.time)+'</div></div>'+
+    '<div class="s"><div class="lab">Water used</div><div class="val">'+Math.round(G.waterUsed)+' L</div></div>'+
+    '<div class="s"><div class="lab">Fire damage</div><div class="val">'+dmgPct+'%</div></div>'+
+    '<div class="s"><div class="lab">Structure left</div><div class="val">'+Math.round(G.structure)+'%</div></div>';
+  $('repBody').innerHTML=G.victims.map(v=>
+    '<tr><td>'+v.name+'</td><td>'+G.rooms[v.f][v.c].name+'</td><td class="'+(v.state==='rescued'?'ok':'lost')+'">'+
+    (v.state==='rescued'?'Rescued '+v.reason:'Lost — '+v.reason)+'</td></tr>').join('');
+  $('repNote').textContent=
+    saved===total?'Everybody came home. That is the whole job, done right. Alarm over.':
+    saved>0?'Alarm over. '+saved+' of '+total+' made it out — the report above says who, and why the others did not.':
+    'Alarm over. Nobody made it out this time. The report above says why.';
+  const next=$('btnNext');
+  if(G.shiftNum===0) next.textContent='Next Alarm ('+(G.alarm+1)+')';
+  else if(G.shiftNum<3) next.textContent='Next: '+SHIFTS[G.shiftNum+1].name;
+  else next.textContent='Next: The Long Night';
+  next.style.display='';
+  $('reportScr').classList.add('on');
+  setPrompt('Alarm complete. Review the report, then roll to the next one.');
+}
+
+/* ================= RENDER ================= */
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect(x,y,w,h,r); }
+function drawPerson(x,y,h,face,walk,hue,opts){
+  opts=opts||{};
+  const moving=opts.moving, stoop=opts.stoop?0.12:0;
+  const hipY=y-h*0.48, shY=y-h*(0.82-stoop), headR=h*0.115;
+  const headX=x+face*h*0.03+(opts.stoop?face*h*0.07:0), headY=shY-headR*0.95;
+  const swing=moving?Math.sin(walk)*h*0.17:0;
+  ctx.lineCap='round';
+  // legs
+  ctx.strokeStyle='hsl('+((hue+140)%360)+',28%,26%)'; ctx.lineWidth=h*0.085;
+  [[swing,1],[-swing,0.75]].forEach(([s,sh])=>{
+    const footX=x+s, footY=y-(moving?Math.max(0,Math.cos(walk*(s>0?1:-1)))*h*0.05:0);
+    const kneeX=(x+footX)/2+face*h*0.045, kneeY=(hipY+footY)/2;
+    ctx.globalAlpha=sh; ctx.beginPath(); ctx.moveTo(x,hipY); ctx.lineTo(kneeX,kneeY); ctx.lineTo(footX,footY-2); ctx.stroke();
+    ctx.globalAlpha=1; ctx.fillStyle='#22242a';
+    ctx.fillRect(footX-3,footY-4,h*0.11,4); if(face<0)ctx.fillRect(footX-h*0.11+3,footY-4,h*0.11,4);
+  });
+  // torso
+  ctx.strokeStyle='hsl('+hue+',42%,'+(opts.dark?30:44)+'%)'; ctx.lineWidth=h*0.19;
+  ctx.beginPath(); ctx.moveTo(x,hipY); ctx.lineTo(x+face*h*0.02+(opts.stoop?face*h*0.06:0),shY); ctx.stroke();
+  // arms
+  ctx.strokeStyle='hsl('+hue+',38%,36%)'; ctx.lineWidth=h*0.065;
+  const armSwing=moving?-swing*0.8:0;
+  if(opts.cough){ // hand to mouth
+    ctx.beginPath(); ctx.moveTo(x,shY+3); ctx.lineTo(headX+face*headR*0.7,headY+headR*0.55); ctx.stroke();
+  }else{
+    ctx.beginPath(); ctx.moveTo(x,shY+3); ctx.lineTo(x+armSwing+face*h*0.05,hipY+h*0.06); ctx.stroke();
+    ctx.globalAlpha=.7; ctx.beginPath(); ctx.moveTo(x,shY+3); ctx.lineTo(x-armSwing+face*h*0.03,hipY+h*0.06); ctx.stroke(); ctx.globalAlpha=1;
+  }
+  // head + hair + face
+  ctx.fillStyle=['#e8b98d','#c98a5e','#8a5a3b','#f0c8a0'][Math.floor(hue/90)%4];
+  ctx.beginPath(); ctx.arc(headX,headY,headR,0,7); ctx.fill();
+  ctx.fillStyle='hsl('+((hue*3)%360)+',30%,'+(opts.grey?72:22)+'%)';
+  ctx.beginPath(); ctx.arc(headX-face*headR*0.18,headY-headR*0.28,headR*0.92,Math.PI*0.95,Math.PI*2.05); ctx.fill();
+  ctx.fillStyle='#1c1c22';
+  ctx.beginPath(); ctx.arc(headX+face*headR*0.55,headY-headR*0.05,Math.max(1.4,headR*0.11),0,7); ctx.fill();
+  ctx.strokeStyle='rgba(60,30,20,.7)'; ctx.lineWidth=1.4;
+  ctx.beginPath(); ctx.arc(headX+face*headR*0.62,headY+headR*0.42,headR*0.3,0.2,2.4); ctx.stroke();
+}
+function drawCat(x,y,face,walk,moving){
+  ctx.fillStyle='#3a3f4a'; ctx.strokeStyle='#3a3f4a'; ctx.lineCap='round';
+  ctx.beginPath(); ctx.ellipse(x,y-11,17,9,0,0,7); ctx.fill();
+  ctx.beginPath(); ctx.arc(x+face*17,y-17,8,0,7); ctx.fill();
+  ctx.beginPath(); // ears
+  ctx.moveTo(x+face*12,y-23); ctx.lineTo(x+face*13,y-31); ctx.lineTo(x+face*17,y-24);
+  ctx.moveTo(x+face*19,y-24); ctx.lineTo(x+face*23,y-31); ctx.lineTo(x+face*24,y-22); ctx.fill();
+  ctx.lineWidth=4; ctx.beginPath(); // tail up
+  ctx.moveTo(x-face*16,y-14); ctx.quadraticCurveTo(x-face*26,y-26,x-face*20,y-36+Math.sin(walk*2)*3); ctx.stroke();
+  ctx.lineWidth=4.5;
+  [-10,-4,6,12].forEach((o,i)=>{ const s=moving?Math.sin(walk+(i%2)*Math.PI)*5:0;
+    ctx.beginPath(); ctx.moveTo(x+o,y-7); ctx.lineTo(x+o+s,y); ctx.stroke(); });
+  ctx.fillStyle='#f5c518'; ctx.beginPath(); ctx.arc(x+face*20,y-18,1.8,0,7); ctx.fill();
+}
+function drawPlayer(){
+  const p=G.player, crouch=p.crouch;
+  const h=crouch?56:82, y=p.y;
+  const hipY=y-h*0.46, shY=y-h*0.8, headR=10.5;
+  const headX=p.x+p.face*3, headY=shY-headR-2;
+  const swing=p.moving?Math.sin(p.walk)*15:0;
+  ctx.lineCap='round';
+  // SCBA tank on back
+  ctx.fillStyle='#9aa3ad'; rr(p.x-p.face*15-6,shY-4,12,30,6); ctx.fill();
+  ctx.fillStyle='#6e767f'; ctx.fillRect(p.x-p.face*15-6,shY+8,12,4);
+  // legs (turnout pants + boots)
+  ctx.strokeStyle='#2c2a26'; ctx.lineWidth=10;
+  [[swing,1],[-swing,.72]].forEach(([s,sh])=>{
+    const footX=p.x+s, footY=y-(p.moving?Math.max(0,Math.cos(p.walk*(s>0?1:-1)))*5:0);
+    const kneeX=(p.x+footX)/2+p.face*(crouch?11:5), kneeY=(hipY+footY)/2+(crouch?4:0);
+    ctx.globalAlpha=sh; ctx.beginPath(); ctx.moveTo(p.x,hipY); ctx.lineTo(kneeX,kneeY); ctx.lineTo(footX,footY-3); ctx.stroke(); ctx.globalAlpha=1;
+    ctx.fillStyle='#15161a'; ctx.fillRect(p.face>0?footX-3:footX-11,footY-5,14,5);
+  });
+  // reflective stripe on legs
+  ctx.strokeStyle='#f5c518'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(p.x+swing*0.8,y-13); ctx.lineTo(p.x+swing*0.8+2,y-10); ctx.stroke();
+  // coat
+  ctx.strokeStyle='#3a352b'; ctx.lineWidth=21;
+  ctx.beginPath(); ctx.moveTo(p.x,hipY); ctx.lineTo(p.x+p.face*2,shY); ctx.stroke();
+  ctx.strokeStyle='#f5c518'; ctx.lineWidth=3.4;
+  ctx.beginPath(); ctx.moveTo(p.x-9,hipY-6); ctx.lineTo(p.x+10,hipY-6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(p.x-9,shY+12); ctx.lineTo(p.x+10,shY+12); ctx.stroke();
+  // carried victim over shoulder
+  if(p.carrying){
+    const v=p.carrying;
+    if(v.kind==='pet'){ drawCat(p.x+p.face*4,shY-6,p.face,0,false); }
+    else{
+      const vh=v.kind==='child'?44:58;
+      ctx.strokeStyle='hsl('+v.hue+',42%,44%)'; ctx.lineWidth=11;
+      ctx.beginPath(); ctx.moveTo(p.x-vh*0.42,shY-8); ctx.lineTo(p.x+vh*0.4,shY-12); ctx.stroke();
+      ctx.fillStyle=['#e8b98d','#c98a5e','#8a5a3b','#f0c8a0'][Math.floor(v.hue/90)%4];
+      ctx.beginPath(); ctx.arc(p.x+vh*0.5,shY-10,7.5,0,7); ctx.fill();
+      ctx.strokeStyle='hsl('+((v.hue+140)%360)+',28%,26%)'; ctx.lineWidth=6;
+      ctx.beginPath(); ctx.moveTo(p.x-vh*0.42,shY-8); ctx.lineTo(p.x-vh*0.5,shY+12); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(p.x+vh*0.28,shY-11); ctx.lineTo(p.x+vh*0.34,shY+9); ctx.stroke();
+    }
+  }
+  // arms: holding nozzle / supporting carry / swinging
+  ctx.strokeStyle='#3a352b'; ctx.lineWidth=8.5;
+  if(p.carrying&&p.carrying.kind!=='pet'){
+    ctx.beginPath(); ctx.moveTo(p.x,shY+4); ctx.lineTo(p.x-16,shY-6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(p.x,shY+4); ctx.lineTo(p.x+18,shY-8); ctx.stroke();
+  }else if(G.hose.connected){
+    ctx.beginPath(); ctx.moveTo(p.x,shY+4); ctx.lineTo(p.x+p.face*24,shY+16); ctx.stroke();
+    ctx.globalAlpha=.75; ctx.beginPath(); ctx.moveTo(p.x,shY+6); ctx.lineTo(p.x+p.face*17,shY+22); ctx.stroke(); ctx.globalAlpha=1;
+    // nozzle
+    ctx.fillStyle='#c8ccd2'; ctx.save(); ctx.translate(p.x+p.face*26,shY+15); ctx.rotate(p.face>0?0.25:Math.PI-0.25);
+    ctx.fillRect(0,-3.4,17,6.8); ctx.fillStyle='#e63946'; ctx.fillRect(12,-4.4,5,8.8); ctx.restore();
+  }else{
+    const s=p.moving?-swing*0.75:0;
+    ctx.beginPath(); ctx.moveTo(p.x,shY+4); ctx.lineTo(p.x+s+p.face*5,hipY+6); ctx.stroke();
+    ctx.globalAlpha=.75; ctx.beginPath(); ctx.moveTo(p.x,shY+4); ctx.lineTo(p.x-s+p.face*3,hipY+6); ctx.stroke(); ctx.globalAlpha=1;
+  }
+  // head, mask, helmet
+  ctx.fillStyle='#e8b98d'; ctx.beginPath(); ctx.arc(headX,headY,headR,0,7); ctx.fill();
+  ctx.fillStyle='#22242c'; // face mask
+  ctx.beginPath(); ctx.arc(headX+p.face*4.5,headY+3,6.4,0,7); ctx.fill();
+  ctx.fillStyle='rgba(150,210,240,.85)';
+  ctx.beginPath(); ctx.ellipse(headX+p.face*5.5,headY-2.5,5.6,4,0,0,7); ctx.fill();
+  ctx.strokeStyle='#22242c'; ctx.lineWidth=3; // mask hose to tank
+  ctx.beginPath(); ctx.moveTo(headX+p.face*6,headY+8); ctx.quadraticCurveTo(p.x+p.face*13,shY+12,p.x-p.face*8,shY+8); ctx.stroke();
+  ctx.fillStyle='#c92a38'; // helmet
+  ctx.beginPath(); ctx.arc(headX,headY-3.5,headR+2.5,Math.PI,0); ctx.fill();
+  ctx.fillRect(headX-headR-6.5,headY-5,(headR+6.5)*2,4);
+  ctx.fillStyle='#f5c518'; ctx.fillRect(headX-4.5,headY-16,9,9);
+  ctx.fillStyle='#7a1420'; ctx.font='bold 8px Barlow'; ctx.textAlign='center'; ctx.fillText('9',headX,headY-8.6);
+  // flashlight beam
+  if(!p.outside){
+    const g=ctx.createRadialGradient(p.x+p.face*30,shY+10,8,p.x+p.face*30,shY+10,190);
+    g.addColorStop(0,'rgba(255,240,190,.20)'); g.addColorStop(1,'rgba(255,240,190,0)');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(p.x+p.face*30,shY+10,190,0,7); ctx.fill();
+  }
+}
+function drawFurniture(name,x,y,w){
+  ctx.fillStyle='rgba(16,15,20,.55)'; ctx.strokeStyle='rgba(16,15,20,.55)';
+  const base=y;
+  if(name==='sofa'){ rr(x+26,base-40,w*0.52,30,7); ctx.fill(); rr(x+20,base-56,20,44,7); ctx.fill(); rr(x+26+w*0.52-6,base-56,20,44,7); ctx.fill(); }
+  else if(name==='bed'||name==='crib'){ rr(x+22,base-30,w*0.58,20,4); ctx.fill(); ctx.fillRect(x+22,base-58,9,48);
+    ctx.fillStyle='rgba(220,215,200,.5)'; rr(x+34,base-38,34,12,5); ctx.fill();
+    if(name==='crib'){ ctx.strokeStyle='rgba(220,215,200,.55)'; ctx.lineWidth=2.4;
+      for(let i=0;i<8;i++){ ctx.beginPath(); ctx.moveTo(x+30+i*13,base-52); ctx.lineTo(x+30+i*13,base-12); ctx.stroke(); } } }
+  else if(name==='counter'){ ctx.fillRect(x+16,base-46,w*0.62,46); ctx.fillStyle='rgba(200,205,212,.4)'; ctx.fillRect(x+16,base-50,w*0.62,6);
+    ctx.fillStyle='rgba(16,15,20,.6)'; [0,1].forEach(i=>{ctx.beginPath();ctx.arc(x+44+i*36,base-53,9,0,7);ctx.fill();}); }
+  else if(name==='tub'){ rr(x+24,base-38,w*0.56,34,13); ctx.fill(); ctx.fillStyle='rgba(170,215,235,.4)'; rr(x+32,base-40,w*0.56-16,10,5); ctx.fill(); }
+  else if(name==='desk'){ ctx.fillRect(x+24,base-42,w*0.5,7); ctx.fillRect(x+28,base-35,7,35); ctx.fillRect(x+24+w*0.5-12,base-35,7,35);
+    ctx.fillRect(x+w*0.34,base-66,34,24); }
+  else if(name==='crates'){ ctx.fillRect(x+22,base-38,42,38); ctx.fillRect(x+68,base-30,36,30); ctx.fillRect(x+40,base-72,38,34); }
+  else if(name==='shelves'){ for(let s=0;s<3;s++){ ctx.fillRect(x+20,base-26-s*30,w*0.5,5);
+      for(let i=0;i<5;i++) ctx.fillRect(x+26+i*19,base-44-s*30,12,18); } }
+  else if(name==='boiler'){ rr(x+24,base-78,54,78,16); ctx.fill();
+    ctx.strokeStyle='rgba(244,132,44,.75)'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(x+51,base-26,11,0,7); ctx.stroke(); }
+  else if(name==='washer'){ rr(x+24,base-52,46,52,5); ctx.fill(); rr(x+78,base-52,46,52,5); ctx.fill();
+    ctx.strokeStyle='rgba(200,210,220,.5)'; ctx.lineWidth=3;
+    [47,101].forEach(o=>{ctx.beginPath();ctx.arc(x+o,base-26,14,0,7);ctx.stroke();}); }
+  else if(name==='bench2'){ ctx.fillRect(x+20,base-44,w*0.58,8); ctx.fillRect(x+26,base-36,8,36); ctx.fillRect(x+20+w*0.58-14,base-36,8,36);
+    ctx.fillRect(x+44,base-64,26,20); }
+  else { ctx.fillRect(x+22,base-34,w*0.42,10); ctx.fillRect(x+28,base-24,7,24); ctx.fillRect(x+22+w*0.42-13,base-24,7,24); }
+}
+function drawTruck(t){
+  const sy=G.streetY;
+  // emergency light glow
+  const phase=Math.floor(t*2.4)%2;
+  const glow=ctx.createRadialGradient(190,sy-118,10,190,sy-118,330);
+  glow.addColorStop(0,phase?'rgba(230,57,70,.30)':'rgba(74,120,255,.30)');
+  glow.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(190,sy-118,330,0,7); ctx.fill();
+  // body
+  ctx.fillStyle='#a31f2c'; rr(28,sy-104,196,74,8); ctx.fill();
+  ctx.fillStyle='#c92a38'; rr(28,sy-104,196,16,8); ctx.fill();
+  ctx.fillStyle='#e8e2d2'; ctx.fillRect(28,sy-58,196,9);
+  ctx.fillStyle='#f5c518'; ctx.fillRect(28,sy-46,196,4);
+  // cab
+  ctx.fillStyle='#b32433'; rr(224,sy-92,74,62,9); ctx.fill();
+  ctx.fillStyle='#a8c8dc'; rr(238,sy-86,48,30,5); ctx.fill();
+  ctx.fillStyle='#e8e2d2'; ctx.fillRect(224,sy-48,74,7);
+  // compartments + label
+  ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.lineWidth=2;
+  [70,116,162].forEach(x=>{ ctx.strokeRect(x,sy-82,40,44); });
+  ctx.fillStyle='#fff'; ctx.font='700 21px "Barlow Condensed"'; ctx.textAlign='left';
+  ctx.fillText('LADDER 9',40,sy-66);
+  // wheels
+  [66,178,262].forEach(x=>{ ctx.fillStyle='#14161c'; ctx.beginPath(); ctx.arc(x,sy-24,21,0,7); ctx.fill();
+    ctx.fillStyle='#8b939c'; ctx.beginPath(); ctx.arc(x,sy-24,9,0,7); ctx.fill(); });
+  // light bar
+  ctx.fillStyle=phase?'#ff4655':'#7a1420'; rr(232,sy-104,30,11,4); ctx.fill();
+  ctx.fillStyle=phase?'#1c3a7a':'#4a8cff'; rr(264,sy-104,30,11,4); ctx.fill();
+  // turntable + aerial ladder
+  const px=150,py=sy-112, tx=G.ladder.tipX, ty=G.ladder.tipY;
+  ctx.fillStyle='#3a3f4c'; rr(px-24,py-4,48,14,5); ctx.fill();
+  const ang=Math.atan2(ty-py,tx-px), len=dist(px,py,tx,ty);
+  ctx.save(); ctx.translate(px,py); ctx.rotate(ang);
+  ctx.strokeStyle='#c8ccd2'; ctx.lineWidth=4.4;
+  ctx.beginPath(); ctx.moveTo(0,-8); ctx.lineTo(len,-8); ctx.moveTo(0,8); ctx.lineTo(len,8); ctx.stroke();
+  ctx.lineWidth=2.6;
+  for(let d=14;d<len-6;d+=24){ ctx.beginPath(); ctx.moveTo(d,-8); ctx.lineTo(d,8); ctx.stroke(); }
+  ctx.strokeStyle='rgba(200,204,210,.55)'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(0,-8); ctx.lineTo(len*0.55,8); ctx.moveTo(len*0.55,-8); ctx.lineTo(len,8); ctx.stroke();
+  ctx.restore();
+  if(G.ladder.moveT<1){ ctx.fillStyle='#f5c518'; ctx.font='600 13px Barlow'; ctx.textAlign='center';
+    ctx.fillText('aerial moving…',(px+tx)/2,(py+ty)/2-16); }
+  // rescued group by the truck
+  const out=G.victims.filter(v=>v.state==='rescued');
+  out.slice(0,6).forEach((v,i)=>{
+    const x=44+i*34;
+    if(v.kind==='pet') drawCat(x,sy+2,1,0,false);
+    else drawPerson(x,sy+2,v.kind==='child'?42:62,1,0,v.hue,{grey:v.kind==='elderly',stoop:v.kind==='elderly'});
+  });
+  if(out.length){ ctx.fillStyle='#43c465'; ctx.font='700 13px Barlow'; ctx.textAlign='left';
+    ctx.fillText(out.length+' OUT',40,sy+22); }
+}
+
+function draw(t){
+  // keep backing store matched to the laid-out canvas (portrait phones included)
+  const rect=cvs.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1);
+  if(rect.width>10&&rect.height>10&&
+     (Math.abs(cvs.width-rect.width*dpr)>2||Math.abs(cvs.height-rect.height*dpr)>2)){
+    cvs.width=Math.round(rect.width*dpr); cvs.height=Math.round(rect.height*dpr);
+  }
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,cvs.width,cvs.height);
+  if(!G) return;
+  // camera: whole scene on wide screens; follow-cam zoom on portrait phones
+  const aspect=cvs.width/Math.max(1,cvs.height);
+  if(aspect>=W/H){ view.w=W; view.h=W/aspect; view.x=0; view.y=H-view.h; camX=0; }
+  else{
+    view.h=H; view.w=H*aspect; view.y=0;
+    const target=clamp(G.player.x-view.w/2,0,W-view.w);
+    camX+=(target-camX)*0.09; if(Math.abs(target-camX)<0.6) camX=target;
+    view.x=camX;
+  }
+  const vs=cvs.width/view.w;
+  ctx.save();
+  ctx.setTransform(vs,0,0,vs,-view.x*vs,-view.y*vs);
+  if(G.shake>0) ctx.translate((Math.random()-0.5)*G.shake,(Math.random()-0.5)*G.shake*0.6);
+  // sky
+  const sky=ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#0a1020'); sky.addColorStop(0.62,'#16203a'); sky.addColorStop(1,'#1e2436');
+  ctx.fillStyle=sky; ctx.fillRect(-24,-24,W+48,H+48);
+  ctx.fillStyle='rgba(240,240,230,.8)';
+  for(let i=0;i<70;i++){ const x=(i*173)%W,y=(i*97)%300; ctx.globalAlpha=0.25+((i*37)%10)/16; ctx.fillRect(x,y,2,2); }
+  ctx.globalAlpha=1;
+  ctx.fillStyle='#e9e4cf'; ctx.beginPath(); ctx.arc(1186,66,27,0,7); ctx.fill();
+  ctx.fillStyle='#16203a'; ctx.beginPath(); ctx.arc(1174,58,24,0,7); ctx.fill();
+  // distant houses
+  ctx.fillStyle='#10182c';
+  [[0,470,120],[96,500,90],[1240,470,90]].forEach(([x,y,w])=>{
+    ctx.fillRect(x,y,w,G.streetY-y+60);
+    ctx.beginPath(); ctx.moveTo(x-8,y); ctx.lineTo(x+w/2,y-44); ctx.lineTo(x+w+8,y); ctx.fill(); });
+  ctx.fillStyle='rgba(245,197,24,.5)';
+  [[30,510],[66,545],[1268,515]].forEach(([x,y])=>ctx.fillRect(x,y,13,17));
+
+  const sag=G.structure<35?(35-G.structure)*0.14:0;
+  const topY=floorBottom(G.levels-1)-G.fh;
+
+  // ---- building shell ----
+  ctx.save(); ctx.translate(0,sag);
+  ctx.fillStyle='#2e2a33'; ctx.fillRect(BX-14,topY-14,BW+28,G.streetY-topY+14+(G.ground?G.fh+8:8));
+  // brick lines outside edges
+  ctx.strokeStyle='rgba(255,255,255,.05)'; ctx.lineWidth=1;
+  for(let y=topY;y<G.streetY+(G.ground?G.fh:0);y+=17){ ctx.beginPath(); ctx.moveTo(BX-14,y); ctx.lineTo(BX,y); ctx.moveTo(BX+BW,y); ctx.lineTo(BX+BW+14,y); ctx.stroke(); }
+  // roof
+  if(G.levels===1){
+    ctx.fillStyle='#1d1a24';
+    ctx.beginPath(); ctx.moveTo(BX-34,topY-8); ctx.lineTo(BX+BW/2,topY-104); ctx.lineTo(BX+BW+34,topY-8); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='#3a3547'; ctx.lineWidth=4; ctx.stroke();
+  }else{
+    ctx.fillStyle='#211e29'; ctx.fillRect(BX-20,topY-30,BW+40,20);
+    // roof hatch over stair hall
+    ctx.fillStyle=G.hatchVented?'#0c0e14':'#4a4258';
+    ctx.fillRect(BX+16,topY-44,64,16);
+    ctx.strokeStyle='#8b93a5'; ctx.lineWidth=2; ctx.strokeRect(BX+16,topY-44,64,16);
+    if(G.hatchVented){ ctx.strokeStyle='#8b93a5'; ctx.beginPath(); ctx.moveTo(BX+16,topY-44); ctx.lineTo(BX-8,topY-74); ctx.stroke();
+      ctx.fillStyle='rgba(190,195,205,.35)';
+      for(let i=0;i<3;i++){ ctx.beginPath(); ctx.ellipse(BX+48+Math.sin(t*1.4+i)*9,topY-58-i*20,20+i*8,11,0,0,7); ctx.fill(); } }
+    ctx.fillStyle='#b9b2a2'; ctx.font='600 11px Barlow'; ctx.textAlign='left'; ctx.fillText('ROOF HATCH',BX+88,topY-32);
+  }
+  // structure cracks
+  if(G.structure<55){
+    ctx.strokeStyle='rgba(10,10,14,.8)'; ctx.lineWidth=2;
+    for(let i=0;i<4;i++){ const x=BX+120+i*230; ctx.beginPath(); ctx.moveTo(x,topY+8);
+      ctx.lineTo(x+16,topY+70); ctx.lineTo(x-6,topY+128); ctx.lineTo(x+12,topY+180); ctx.stroke(); }
+  }
+
+  // ---- rooms ----
+  for(let f=0;f<G.levels;f++)for(let c=0;c<G.cols;c++){
+    const r=G.rooms[f][c], rc=roomRect(f,c), style=ROOM_STYLE[r.name]||{wall:'#444',furn:'bench'};
+    // wall
+    const wg=ctx.createLinearGradient(0,rc.y,0,rc.y+rc.h);
+    wg.addColorStop(0,style.wall); wg.addColorStop(1,'#241f1c');
+    ctx.fillStyle=wg; ctx.fillRect(rc.x+2,rc.y+2,rc.w-4,rc.h-4);
+    if(r.fire>0){ // fire glow on walls
+      const fg=ctx.createRadialGradient(rc.x+rc.w/2,rc.y+rc.h,20,rc.x+rc.w/2,rc.y+rc.h,rc.w*0.85);
+      fg.addColorStop(0,'rgba(255,'+(120+r.fire*30)+',30,'+(0.15+r.fire*0.09)+')'); fg.addColorStop(1,'rgba(255,80,20,0)');
+      ctx.fillStyle=fg; ctx.fillRect(rc.x,rc.y,rc.w,rc.h);
+    }
+    // floor boards
+    ctx.fillStyle='#33291f'; ctx.fillRect(rc.x,rc.y+rc.h-9,rc.w,9);
+    ctx.strokeStyle='rgba(0,0,0,.4)'; ctx.lineWidth=1;
+    for(let x=rc.x+18;x<rc.x+rc.w;x+=34){ ctx.beginPath(); ctx.moveTo(x,rc.y+rc.h-9); ctx.lineTo(x-5,rc.y+rc.h); ctx.stroke(); }
+    if(r.wet>0){ ctx.fillStyle='rgba(90,160,220,.28)'; ctx.fillRect(rc.x+3,rc.y+rc.h-11,rc.w-6,5); }
+    // window
+    const wp=windowPos(f,c), ww=56, wh=Math.min(72,G.fh*0.46);
+    ctx.fillStyle=r.fire>=2?'#ff9a3c':r.fire===1?'#c97a34':'#1b2c47';
+    ctx.fillRect(wp.x-ww/2,wp.y-wh/2,ww,wh);
+    if(r.vented){
+      ctx.fillStyle='rgba(12,16,26,.9)'; ctx.fillRect(wp.x-ww/2,wp.y-wh/2,ww,wh);
+      ctx.strokeStyle='rgba(190,220,240,.8)'; ctx.lineWidth=1.6;
+      [[-26,-30],[-8,-34],[16,-28],[26,4],[-24,22]].forEach(([dx,dy])=>{
+        ctx.beginPath(); ctx.moveTo(wp.x+dx,wp.y+dy); ctx.lineTo(wp.x+dx*0.4,wp.y+dy*0.35); ctx.stroke(); });
+      if(r.smoke>26){ ctx.fillStyle='rgba(185,190,200,'+clamp(r.smoke/160,0.12,0.5)+')';
+        for(let i=0;i<3;i++){ ctx.beginPath();
+          ctx.ellipse(wp.x+Math.sin(t*2+i*2)*8,wp.y-wh/2-10-i*15,20+i*9,10,0,0,7); ctx.fill(); } }
+    }else{
+      ctx.strokeStyle='rgba(220,230,245,.28)'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(wp.x-ww/2+6,wp.y+wh/2-6); ctx.lineTo(wp.x+6,wp.y-wh/2+6); ctx.stroke();
+    }
+    ctx.strokeStyle='#17141c'; ctx.lineWidth=4; ctx.strokeRect(wp.x-ww/2,wp.y-wh/2,ww,wh);
+    ctx.lineWidth=2.4; ctx.beginPath(); ctx.moveTo(wp.x,wp.y-wh/2); ctx.lineTo(wp.x,wp.y+wh/2);
+    ctx.moveTo(wp.x-ww/2,wp.y); ctx.lineTo(wp.x+ww/2,wp.y); ctx.stroke();
+    // ladder target marker
+    if(G.ladder.f===f&&G.ladder.c===c&&G.ladder.moveT>=1&&(G.levels===1||f>G.ground)){
+      ctx.strokeStyle='rgba(245,197,24,.85)'; ctx.lineWidth=2.4; ctx.setLineDash([6,5]);
+      ctx.strokeRect(wp.x-ww/2-6,wp.y-wh/2-6,ww+12,wh+12); ctx.setLineDash([]);
+    }
+    drawFurniture(style.furn,rc.x,rc.y+rc.h-8,rc.w);
+    // stairs + standpipe in col 0
+    if(c===0&&G.levels>1){
+      ctx.strokeStyle='rgba(205,200,185,.55)'; ctx.lineWidth=3;
+      ctx.beginPath();
+      const steps=6;
+      for(let i=0;i<=steps;i++){ const sx=rc.x+14+i*(76/steps), sy2=rc.y+rc.h-8-i*((G.fh-26)/steps);
+        ctx.lineTo(sx,sy2); if(i<steps) ctx.lineTo(sx+76/steps,sy2); }
+      ctx.stroke();
+      ctx.strokeStyle='#c92a38'; ctx.lineWidth=5;
+      ctx.beginPath(); ctx.moveTo(BX+54,rc.y+8); ctx.lineTo(BX+54,rc.y+rc.h-8); ctx.stroke();
+      ctx.fillStyle='#e63946'; ctx.beginPath(); ctx.arc(BX+54,rc.y+rc.h-56,7,0,7); ctx.fill();
+      ctx.strokeStyle='#f0c8a0'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(BX+54,rc.y+rc.h-56,10,0,7); ctx.stroke();
+      ctx.fillStyle='#f3ead8'; ctx.font='700 10px Barlow'; ctx.textAlign='center'; ctx.fillText('SP',BX+54,rc.y+rc.h-70);
+    }
+    // room label + searched tick
+    ctx.fillStyle='rgba(243,234,216,.78)'; ctx.font='600 12.5px Barlow'; ctx.textAlign='left';
+    ctx.fillText(r.name+(r.searched?' ✓':''),rc.x+9,rc.y+18);
+    if(r.fire>0){ ctx.fillStyle=r.fire===3?'#ff4655':r.fire===2?'#f4842c':'#f5c518';
+      ctx.font='700 12px Barlow'; ctx.textAlign='right';
+      ctx.fillText(r.fire===3?'FULLY INVOLVED':r.fire===2?'BURNING':'SMOLDERING',rc.x+rc.w-9,rc.y+18); }
+    // flames along floor
+    if(r.fire>0){
+      const n=4+r.fire*5, fhgt=(13+r.fire*13);
+      for(let i=0;i<n;i++){
+        const fx=rc.x+16+(rc.w-32)*(i/(n-1))+Math.sin(t*7+i*2.4)*4;
+        const fl=fhgt*(0.72+0.42*Math.sin(t*9+i*3.1));
+        const grad=ctx.createLinearGradient(0,rc.y+rc.h,0,rc.y+rc.h-fl);
+        grad.addColorStop(0,'rgba(255,90,20,.92)'); grad.addColorStop(0.55,'rgba(255,160,40,.85)'); grad.addColorStop(1,'rgba(255,220,110,0)');
+        ctx.fillStyle=grad;
+        ctx.beginPath(); ctx.moveTo(fx-11,rc.y+rc.h-6);
+        ctx.quadraticCurveTo(fx-3,rc.y+rc.h-fl*0.6,fx+Math.sin(t*11+i)*5,rc.y+rc.h-fl);
+        ctx.quadraticCurveTo(fx+6,rc.y+rc.h-fl*0.55,fx+11,rc.y+rc.h-6); ctx.fill();
+      }
+    }
+    // smoke layer from ceiling
+    if(r.smoke>4){
+      const depth=rc.h*clamp(r.smoke/100,0,1)*0.84;
+      const sg=ctx.createLinearGradient(0,rc.y,0,rc.y+depth);
+      sg.addColorStop(0,'rgba(28,28,34,'+clamp(0.22+r.smoke/220,0,0.72)+')');
+      sg.addColorStop(1,'rgba(40,40,48,0)');
+      ctx.fillStyle=sg; ctx.fillRect(rc.x+2,rc.y+2,rc.w-4,depth);
+      ctx.fillStyle='rgba(60,60,70,.35)';
+      for(let i=0;i<4;i++){ ctx.beginPath();
+        ctx.ellipse(rc.x+30+i*(rc.w-60)/3+Math.sin(t*0.9+i+f)*7,rc.y+depth*0.82,34,10,0,0,7); ctx.fill(); }
+    }
+    // walls between rooms
+    ctx.fillStyle='#17141c'; ctx.fillRect(rc.x-3,rc.y,6,rc.h);
+  }
+  ctx.fillStyle='#17141c'; ctx.fillRect(BX+BW-3,topY,6,G.levels*G.fh);
+
+  // ---- doors ----
+  const drawDoor=(x,f,door,beyond)=>{
+    const base=floorBottom(f), dh=Math.min(86,G.fh-24);
+    ctx.fillStyle='#0f0d13'; ctx.fillRect(x-5,base-dh-5,10,dh+5);
+    if(door.open){
+      ctx.save(); ctx.translate(x,base); ctx.rotate(-0.5);
+      ctx.fillStyle='#5a4632'; ctx.fillRect(0,-dh,7,dh); ctx.restore();
+    }else{
+      ctx.fillStyle='#6b5138'; ctx.fillRect(x-4,base-dh,8,dh);
+      ctx.strokeStyle='rgba(0,0,0,.45)'; ctx.lineWidth=1.6;
+      ctx.strokeRect(x-2.6,base-dh+8,5.2,dh*0.36); ctx.strokeRect(x-2.6,base-dh*0.48,5.2,dh*0.36);
+      ctx.fillStyle='#d8c690'; ctx.beginPath(); ctx.arc(x+2.6,base-dh*0.46,2.6,0,7); ctx.fill();
+      if(beyond&&roomHot(beyond)){
+        // smoke pushing under door + heat shimmer — the telegraph
+        ctx.fillStyle='rgba(30,30,38,.85)';
+        for(let i=0;i<3;i++){ ctx.beginPath();
+          ctx.ellipse(x+(i-1)*13+Math.sin(t*3+i)*4,base-4-i*3,15,5.5,0,0,7); ctx.fill(); }
+        ctx.strokeStyle='rgba(244,132,44,.8)'; ctx.lineWidth=2;
+        for(let i=0;i<3;i++){ const sx=x-9+i*9;
+          ctx.beginPath(); ctx.moveTo(sx,base-dh-8);
+          ctx.quadraticCurveTo(sx+Math.sin(t*8+i*2)*4,base-dh-20,sx,base-dh-32); ctx.stroke(); }
+      }
+      if(door.checked){
+        const hot=beyond&&roomHot(beyond);
+        ctx.fillStyle=hot?'#e63946':'#43c465'; ctx.font='700 12px Barlow'; ctx.textAlign='center';
+        ctx.fillText(hot?'HOT':'cool',x,base-dh-14);
+      }
+    }
+  };
+  drawDoor(BX,G.ground,G.extDoor,G.rooms[G.ground][0]);
+  for(let f=0;f<G.levels;f++)for(let c=0;c<G.cols-1;c++){
+    const door=G.doors[f+':'+c];
+    const p=G.player;
+    const beyond=(p.floor===f&&p.x<BX+(c+1)*colW())?G.rooms[f][c+1]:G.rooms[f][c];
+    drawDoor(BX+(c+1)*colW(),f,door,beyond);
+  }
+  ctx.restore(); // sag
+
+  // street — split around the building so the basement cutaway stays visible
+  ctx.fillStyle='#232733';
+  if(G.ground>0){
+    ctx.fillRect(-24,G.streetY,BX-14+24,H-G.streetY+24);
+    ctx.fillRect(BX+BW+14,G.streetY,W-(BX+BW+14)+24,H-G.streetY+24);
+    // sidewalk along the front, over the basement ceiling line
+    ctx.fillStyle='#3a3f4c'; ctx.fillRect(BX-14,G.streetY,BW+28,11);
+    ctx.fillStyle='#4a5064'; ctx.fillRect(BX-14,G.streetY,BW+28,3);
+  }else{
+    ctx.fillRect(-24,G.streetY,W+48,H-G.streetY+24);
+    ctx.fillStyle='#2c3242'; ctx.fillRect(-24,G.streetY,W+48,7);
+  }
+  ctx.fillStyle='rgba(245,197,24,.55)';
+  for(let x=16;x<W;x+=76){ if(G.ground>0&&x>BX-70&&x<BX+BW+14) continue; ctx.fillRect(x,G.streetY+34,40,5); }
+  // cellar doors (bulkhead) on the sidewalk, over the Workshop
+  if(G.ground>0){
+    const bx=bulkX(), by=G.streetY;
+    // steps down inside, along the front wall
+    ctx.strokeStyle='rgba(205,200,185,.6)'; ctx.lineWidth=3; ctx.beginPath();
+    for(let i=0;i<=5;i++){ const sx=bx-46-i*11, sy2=by+16+i*((G.fh-30)/5);
+      ctx.lineTo(sx,sy2); if(i<5) ctx.lineTo(sx-11,sy2); }
+    ctx.stroke();
+    // sloped double doors
+    ctx.fillStyle='#46536a'; ctx.strokeStyle='#141a28'; ctx.lineWidth=2.4;
+    ctx.beginPath(); ctx.moveTo(bx-56,by+12); ctx.lineTo(bx-38,by-15);
+    ctx.lineTo(bx+38,by-15); ctx.lineTo(bx+56,by+12); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle='rgba(10,14,24,.7)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(bx,by-15); ctx.lineTo(bx,by+12); ctx.stroke();
+    [-30,-14,14,30].forEach(o=>{ ctx.beginPath(); ctx.moveTo(bx+o,by-13); ctx.lineTo(bx+o*1.35,by+10); ctx.stroke(); });
+    ctx.fillStyle='#d8c690';
+    ctx.beginPath(); ctx.arc(bx-7,by+2,3.2,0,7); ctx.arc(bx+7,by+2,3.2,0,7); ctx.fill();
+    const someoneBelow=G.victims.some(v=>v.floor<G.ground&&(v.state==='hidden'||v.state==='waiting'||v.state==='following'));
+    if(someoneBelow&&screen==='playing'){
+      ctx.strokeStyle='rgba(245,197,24,'+(0.55+0.4*Math.sin(t*4))+')'; ctx.lineWidth=2.6;
+      ctx.setLineDash([7,5]); ctx.strokeRect(bx-62,by-21,124,39); ctx.setLineDash([]);
+    }
+    ctx.font='700 12.5px Barlow'; ctx.textAlign='center';
+    if(!G.thermal){ const lab='CELLAR DOORS — tap to go down', tw=ctx.measureText(lab).width+16;
+    ctx.fillStyle='rgba(10,12,18,.82)'; rr(bx-tw/2,by+42,tw,19,6); ctx.fill();
+    ctx.fillStyle='#f5c518'; ctx.fillText(lab,bx,by+56); }
+  }
+  // hydrant
+  ctx.fillStyle='#c92a38'; rr(322,G.streetY-30,15,30,5); ctx.fill();
+  ctx.beginPath(); ctx.arc(329.5,G.streetY-31,8,Math.PI,0); ctx.fill();
+  ctx.fillStyle='#e8e2d2'; ctx.fillRect(315,G.streetY-20,7,8); ctx.fillRect(337,G.streetY-20,7,8);
+
+  drawTruck(t); // after building so the aerial ladder reads in front of the facade
+
+  // hose line
+  if(G.hose.connected){
+    const cp=connPoint(), p=G.player;
+    ctx.strokeStyle='#d8b13a'; ctx.lineWidth=5; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(cp.x,cp.y);
+    ctx.quadraticCurveTo((cp.x+p.x)/2,Math.max(cp.y,p.y-40)+46,p.x+p.face*20,p.y-(p.crouch?42:58));
+    ctx.stroke();
+    ctx.strokeStyle='rgba(120,90,20,.8)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(cp.x,cp.y);
+    ctx.quadraticCurveTo((cp.x+p.x)/2,Math.max(cp.y,p.y-40)+46,p.x+p.face*20,p.y-(p.crouch?42:58));
+    ctx.stroke();
+  }
+
+  // ---- victims ----
+  const p=G.player;
+  G.victims.forEach(v=>{
+    if(v.state==='rescued'||v.state==='lost'||v.state==='carried') return;
+    const d=dist(p.x,p.y,v.x,v.y);
+    if(v.state!=='hidden'){
+      if(v.kind==='pet') drawCat(v.x,v.y,v.face,v.walk,v.state==='following');
+      else if(v.kind==='injured'&&v.state==='waiting'){
+        // lying down
+        ctx.strokeStyle='hsl('+v.hue+',42%,44%)'; ctx.lineWidth=13; ctx.lineCap='round';
+        ctx.beginPath(); ctx.moveTo(v.x-26,v.y-9); ctx.lineTo(v.x+16,v.y-11); ctx.stroke();
+        ctx.fillStyle=['#e8b98d','#c98a5e','#8a5a3b','#f0c8a0'][Math.floor(v.hue/90)%4];
+        ctx.beginPath(); ctx.arc(v.x+26,v.y-12,8.5,0,7); ctx.fill();
+        ctx.strokeStyle='hsl('+((v.hue+140)%360)+',28%,26%)'; ctx.lineWidth=7;
+        ctx.beginPath(); ctx.moveTo(v.x-26,v.y-9); ctx.lineTo(v.x-46,v.y-6); ctx.stroke();
+      }
+      else drawPerson(v.x,v.y,v.kind==='child'?50:76,v.face,v.walk,v.hue,
+        {moving:v.state==='following',grey:v.kind==='elderly',stoop:v.kind==='elderly',
+         cough:v.state==='waiting'&&v.cond<82});
+      // name + condition
+      if(d<430||v.cond<88){
+        ctx.font='600 12.5px Barlow'; ctx.textAlign='center';
+        ctx.fillStyle='rgba(10,10,14,.65)';
+        const label=v.name; const tw=ctx.measureText(label).width+12;
+        rr(v.x-tw/2,v.y-104,tw,17,5); ctx.fill();
+        ctx.fillStyle='#f3ead8'; ctx.fillText(label,v.x,v.y-91);
+        ctx.fillStyle='#101216'; ctx.fillRect(v.x-26,v.y-85,52,6);
+        ctx.fillStyle=v.cond>55?'#43c465':v.cond>28?'#f4842c':'#e63946';
+        ctx.fillRect(v.x-25,v.y-84,50*clamp(v.cond,0,100)/100,4);
+      }
+    }
+    // call bubble (also for hidden — louder/closer = bigger)
+    if(v.bubbleT>0&&(v.state==='hidden'||v.state==='waiting')){
+      const closeness=clamp(1-d/950,0.15,1);
+      ctx.globalAlpha=closeness;
+      ctx.font='700 '+(13+closeness*7)+'px Barlow'; ctx.textAlign='center';
+      const txt=v.kind==='pet'?'Meow!':'Help!';
+      const tw=ctx.measureText(txt).width+16;
+      ctx.fillStyle='rgba(243,234,216,.95)'; rr(v.x-tw/2,v.y-138,tw,24,9); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(v.x-5,v.y-115); ctx.lineTo(v.x+5,v.y-115); ctx.lineTo(v.x,v.y-106); ctx.fill();
+      ctx.fillStyle='#7a1420'; ctx.fillText(txt,v.x,v.y-121);
+      ctx.globalAlpha=1;
+    }
+  });
+
+  drawPlayer();
+
+  // destination marker: where he's headed
+  if(autoGoal&&screen==='playing'){
+    const gy=autoGoal.outside?G.streetY:floorBottom(autoGoal.floor);
+    const pulse=1+Math.sin(t*6)*0.16;
+    ctx.strokeStyle='rgba(245,197,24,.95)'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.ellipse(autoGoal.x,gy-4,20*pulse,8*pulse,0,0,7); ctx.stroke();
+    ctx.fillStyle='#f5c518';
+    ctx.beginPath(); ctx.moveTo(autoGoal.x,gy-16);
+    ctx.lineTo(autoGoal.x-8,gy-34); ctx.lineTo(autoGoal.x+8,gy-34); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(autoGoal.x,gy-40,7,0,7); ctx.fill();
+    ctx.fillStyle='#14171f'; ctx.beginPath(); ctx.arc(autoGoal.x,gy-40,3,0,7); ctx.fill();
+  }
+
+  // action progress
+  if(G.action){
+    const a=G.action, w=110;
+    ctx.fillStyle='rgba(10,10,14,.7)'; rr(p.x-w/2,p.y-128,w,10,5); ctx.fill();
+    ctx.fillStyle='#f5c518'; rr(p.x-w/2+2,p.y-126,(w-4)*clamp(a.t/a.dur,0,1),6,3); ctx.fill();
+  }
+
+  // particles
+  G.particles.forEach(pt=>{
+    const k=1-pt.t/pt.life;
+    if(pt.type==='water'){ ctx.fillStyle='rgba(140,200,245,'+(0.75*k)+')';
+      ctx.beginPath(); ctx.arc(pt.x,pt.y,2.6,0,7); ctx.fill(); }
+    else if(pt.type==='foam'){ ctx.fillStyle='rgba(240,240,235,'+(0.8*k)+')';
+      ctx.beginPath(); ctx.arc(pt.x,pt.y,3.4,0,7); ctx.fill(); }
+    else if(pt.type==='flame'){ ctx.fillStyle='rgba(255,150,40,'+(0.7*k)+')';
+      ctx.beginPath(); ctx.arc(pt.x+Math.sin(pt.t*12+pt.seed)*4,pt.y,4.5*k+1.5,0,7); ctx.fill(); }
+    else if(pt.type==='smoke'){ ctx.fillStyle='rgba(70,70,82,'+(0.32*k)+')';
+      ctx.beginPath(); ctx.ellipse(pt.x,pt.y,17+(1-k)*22,10+(1-k)*9,0,0,7); ctx.fill(); }
+    else if(pt.type==='glass'){ ctx.fillStyle='rgba(190,225,245,'+k+')'; ctx.fillRect(pt.x,pt.y,3,3); }
+    else if(pt.type==='dust'){ ctx.fillStyle='rgba(200,190,170,'+(0.6*k)+')'; ctx.fillRect(pt.x,pt.y,2.6,2.6); }
+  });
+
+  // thermal camera overlay: cool structure stays visible, fire is a hot core,
+  // people are distinct bright figures — that's the whole point of the camera
+  if(G.thermal){
+    ctx.fillStyle='rgba(8,12,46,.44)'; ctx.fillRect(0,0,W,H);
+    // cool structure: room labels, windows, doors, stairs, cellar doors
+    ctx.font='600 12px Barlow'; ctx.textAlign='left';
+    for(let f=0;f<G.levels;f++)for(let c=0;c<G.cols;c++){
+      const r=G.rooms[f][c], rc=roomRect(f,c), wp=windowPos(f,c);
+      ctx.strokeStyle='rgba(130,175,235,.5)'; ctx.lineWidth=1.6;
+      ctx.strokeRect(rc.x+2,rc.y+2,rc.w-4,rc.h-4);
+      ctx.strokeRect(wp.x-28,wp.y-Math.min(36,G.fh*0.23),56,Math.min(72,G.fh*0.46));
+      ctx.fillStyle='rgba(175,215,255,.92)';
+      ctx.fillText(r.name,rc.x+9,rc.y+18);
+      if(c===0&&G.levels>1){ // stairs
+        ctx.strokeStyle='rgba(150,195,245,.75)'; ctx.lineWidth=2.4; ctx.beginPath();
+        for(let i=0;i<=6;i++){ const sx=rc.x+14+i*(76/6), sy2=rc.y+rc.h-8-i*((G.fh-26)/6);
+          ctx.lineTo(sx,sy2); if(i<6) ctx.lineTo(sx+76/6,sy2); }
+        ctx.stroke();
+      }
+    }
+    ctx.strokeStyle='rgba(150,195,245,.85)'; ctx.lineWidth=2.2;
+    const tDoor=(x,f,open)=>{ const base=floorBottom(f), dh=Math.min(86,G.fh-24);
+      ctx.strokeRect(x-5,base-dh-5,10,dh+5);
+      if(open){ ctx.beginPath(); ctx.moveTo(x,base); ctx.lineTo(x-26,base-dh*0.8); ctx.stroke(); } };
+    tDoor(BX,G.ground,G.extDoor.open);
+    for(let f=0;f<G.levels;f++)for(let c=0;c<G.cols-1;c++)
+      tDoor(BX+(c+1)*colW(),f,G.doors[f+':'+c].open);
+    if(G.ground>0){ ctx.strokeStyle='rgba(245,197,24,.95)'; ctx.lineWidth=2.6;
+      ctx.strokeRect(bulkX()-56,G.streetY-16,112,29);
+      ctx.fillStyle='#f5c518'; ctx.font='700 11.5px Barlow'; ctx.textAlign='left';
+      ctx.fillText('CELLAR DOORS',bulkX()-54,G.streetY-24); }
+    // fire: hot core low in the room, sized by stage — not a room-filling blob
+    for(let f=0;f<G.levels;f++)for(let c=0;c<G.cols;c++){
+      const r=G.rooms[f][c]; if(r.fire===0) continue;
+      const rc=roomRect(f,c), rad=rc.w*(0.16+r.fire*0.075);
+      const g=ctx.createRadialGradient(rc.x+rc.w/2,rc.y+rc.h-14,4,rc.x+rc.w/2,rc.y+rc.h-14,rad);
+      g.addColorStop(0,'rgba(255,246,200,.96)'); g.addColorStop(0.35,'rgba(255,150,40,.85)');
+      g.addColorStop(0.7,'rgba(230,70,25,.45)'); g.addColorStop(1,'rgba(200,30,30,0)');
+      ctx.fillStyle=g;
+      ctx.save(); ctx.beginPath(); ctx.rect(rc.x,rc.y,rc.w,rc.h); ctx.clip();
+      ctx.beginPath(); ctx.arc(rc.x+rc.w/2,rc.y+rc.h-14,rad,0,7); ctx.fill(); ctx.restore();
+      ctx.fillStyle='#ffd9a0'; ctx.font='700 11.5px Barlow'; ctx.textAlign='right';
+      ctx.fillText(r.fire===3?'FULLY INVOLVED':r.fire===2?'BURNING':'SMOLDERING',rc.x+rc.w-9,rc.y+18);
+    }
+    // people: bright heat figures with names clear of the body
+    const heatFigure=(x,y,h,label,cond)=>{
+      const g=ctx.createRadialGradient(x,y-h*0.5,3,x,y-h*0.5,h*0.62);
+      g.addColorStop(0,'rgba(255,220,120,.5)'); g.addColorStop(1,'rgba(255,140,40,0)');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y-h*0.5,h*0.62,0,7); ctx.fill();
+      ctx.strokeStyle='#fff3c4'; ctx.lineCap='round';
+      ctx.lineWidth=h*0.20; ctx.beginPath(); ctx.moveTo(x,y-h*0.46); ctx.lineTo(x,y-h*0.80); ctx.stroke();
+      ctx.lineWidth=h*0.10;
+      ctx.beginPath(); ctx.moveTo(x,y-h*0.46); ctx.lineTo(x-h*0.14,y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x,y-h*0.46); ctx.lineTo(x+h*0.14,y); ctx.stroke();
+      ctx.lineWidth=h*0.085;
+      ctx.beginPath(); ctx.moveTo(x,y-h*0.74); ctx.lineTo(x-h*0.20,y-h*0.44); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x,y-h*0.74); ctx.lineTo(x+h*0.20,y-h*0.44); ctx.stroke();
+      ctx.fillStyle='#ffffff'; ctx.beginPath(); ctx.arc(x,y-h*0.92,h*0.115,0,7); ctx.fill();
+      ctx.font='700 12.5px Barlow'; ctx.textAlign='center';
+      const tw=ctx.measureText(label).width+14;
+      ctx.fillStyle='rgba(6,8,20,.85)'; rr(x-tw/2,y-h-26,tw,18,6); ctx.fill();
+      ctx.fillStyle='#ffe9a8'; ctx.fillText(label,x,y-h-12.5);
+      if(cond!==null&&cond!==undefined){
+        ctx.fillStyle='rgba(6,8,20,.85)'; ctx.fillRect(x-26,y-h-6,52,6);
+        ctx.fillStyle=cond>55?'#43c465':cond>28?'#f4842c':'#e63946';
+        ctx.fillRect(x-25,y-h-5,50*clamp(cond,0,100)/100,4);
+      }
+    };
+    G.victims.forEach(v=>{
+      if(v.state==='rescued'||v.state==='lost'||v.state==='carried') return;
+      if(v.kind==='pet'){
+        const g=ctx.createRadialGradient(v.x,v.y-12,2,v.x,v.y-12,30);
+        g.addColorStop(0,'rgba(255,240,190,.95)'); g.addColorStop(1,'rgba(255,140,40,0)');
+        ctx.fillStyle=g; ctx.beginPath(); ctx.arc(v.x,v.y-12,30,0,7); ctx.fill();
+        ctx.fillStyle='#fff3c4'; ctx.beginPath(); ctx.ellipse(v.x,v.y-11,15,8,0,0,7); ctx.fill();
+        ctx.beginPath(); ctx.arc(v.x+15,v.y-17,7,0,7); ctx.fill();
+        ctx.font='700 12px Barlow'; ctx.textAlign='center';
+        const tw=ctx.measureText(v.name).width+14;
+        ctx.fillStyle='rgba(6,8,20,.85)'; rr(v.x-tw/2,v.y-52,tw,18,6); ctx.fill();
+        ctx.fillStyle='#ffe9a8'; ctx.fillText(v.name,v.x,v.y-38.5);
+      }else{
+        const lying=v.kind==='injured'&&v.state==='waiting';
+        heatFigure(v.x,v.y,lying?34:(v.kind==='child'?52:78),v.name,v.cond);
+      }
+    });
+    heatFigure(p.x,p.y,p.crouch?58:84,'YOU',null);
+    ctx.fillStyle='#9fd8ff'; ctx.font='700 15px "Barlow Condensed"'; ctx.textAlign='left';
+    ctx.fillText('THERMAL  ·  battery '+Math.round(G.thermalBatt)+'%',view.x+18,28);
+  }
+
+  // aim reticle
+  if(screen==='playing'&&G.hose.connected&&!p.carrying&&hoseMode){
+    ctx.strokeStyle='rgba(140,200,245,.9)'; ctx.lineWidth=1.8;
+    ctx.beginPath(); ctx.arc(aim.x,aim.y,11,0,7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(aim.x-16,aim.y); ctx.lineTo(aim.x-5,aim.y);
+    ctx.moveTo(aim.x+5,aim.y); ctx.lineTo(aim.x+16,aim.y);
+    ctx.moveTo(aim.x,aim.y-16); ctx.lineTo(aim.x,aim.y-5);
+    ctx.moveTo(aim.x,aim.y+5); ctx.lineTo(aim.x,aim.y+16); ctx.stroke();
+  }
+
+  // floaters
+  G.floaters.forEach(fl=>{
+    ctx.globalAlpha=clamp(1.6-fl.t,0,1);
+    ctx.font='700 17px "Barlow Condensed"'; ctx.textAlign='center';
+    ctx.fillStyle='rgba(10,10,14,.6)';
+    const tw=ctx.measureText(fl.text).width+14; rr(fl.x-tw/2,fl.y-17,tw,23,6); ctx.fill();
+    ctx.fillStyle=fl.color; ctx.fillText(fl.text,fl.x,fl.y);
+    ctx.globalAlpha=1;
+  });
+
+  // destination marker: where he is headed right now
+  if(screen==='playing'&&autoGoal){
+    const gy=(autoGoal.outside?G.streetY:floorBottom(autoGoal.floor))-4, pulse=1+Math.sin(t*6)*0.18;
+    ctx.strokeStyle='rgba(245,197,24,.95)'; ctx.lineWidth=2.4;
+    ctx.beginPath(); ctx.ellipse(autoGoal.x,gy,17*pulse,6*pulse,0,0,7); ctx.stroke();
+    ctx.fillStyle='rgba(245,197,24,.95)';
+    ctx.beginPath(); ctx.moveTo(autoGoal.x-7,gy-26-Math.sin(t*6)*3);
+    ctx.lineTo(autoGoal.x+7,gy-26-Math.sin(t*6)*3); ctx.lineTo(autoGoal.x,gy-15-Math.sin(t*6)*3);
+    ctx.closePath(); ctx.fill();
+  }
+  // tap ripple: instant feedback at the exact tap/click point
+  if(tapMark){
+    const age=(performance.now()-tapMark.at)/1000;
+    if(age>0.65) tapMark=null;
+    else{
+      ctx.strokeStyle='rgba(255,255,255,'+(0.9*(1-age/0.65))+')'; ctx.lineWidth=2.6;
+      ctx.beginPath(); ctx.arc(tapMark.x,tapMark.y,8+age*52,0,7); ctx.stroke();
+      ctx.strokeStyle='rgba(245,197,24,'+(0.95*(1-age/0.65))+')';
+      ctx.beginPath(); ctx.arc(tapMark.x,tapMark.y,4+age*30,0,7); ctx.stroke();
+    }
+  }
+
+  if(G.flash>0){ ctx.fillStyle='rgba(255,120,40,'+(G.flash*0.4)+')'; ctx.fillRect(0,0,W,H); }
+  // vignette
+  const vg=ctx.createRadialGradient(W/2,H/2,H*0.42,W/2,H/2,H*0.95);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.42)');
+  ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+  ctx.restore();
+}
+
+/* ================= INPUT =================
+   ONE scheme for every device: mouse click, finger tap, and pen all arrive
+   as the same Pointer Events and take the exact same path below.
+   - Quick tap/click anywhere = move / act there. Fires on pointerdown,
+     so he starts moving the instant you tap. No tap is ever swallowed.
+   - Water sprays ONLY with HOSE toggled on AND a press-and-hold (or drag).
+     Even with HOSE on, a quick tap exits hose mode and moves him instead,
+     so he can never be trapped spraying when you want him to walk. */
+
+function canvasPos(e){
+  const r=cvs.getBoundingClientRect();
+  return {x:view.x+(e.clientX-r.left)/r.width*view.w,
+          y:view.y+(e.clientY-r.top)/r.height*view.h};
+}
+let press=null; // {id,at,cx,cy,spraying,timer} — the one active pointer
+const HOLD_MS=200; // hold this long with HOSE on to start spraying; release sooner = tap = move
+function endPress(){
+  if(press&&press.timer) clearTimeout(press.timer);
+  press=null; aim.down=false;
+}
+cvs.addEventListener('pointermove',e=>{
+  const p=canvasPos(e); aim.x=p.x; aim.y=p.y;
+  // dragging with HOSE on is aiming the stream — start spraying right away
+  if(press&&press.id===e.pointerId&&hoseMode&&!press.spraying&&
+     Math.hypot(e.clientX-press.cx,e.clientY-press.cy)>28){
+    clearTimeout(press.timer); press.spraying=true; aim.down=true;
+  }
+});
+cvs.addEventListener('pointerdown',e=>{
+  initAudio();
+  if(press) return; // one pointer at a time; extra fingers/clicks ignored
+  const p=canvasPos(e); aim.x=p.x; aim.y=p.y;
+  try{ cvs.setPointerCapture(e.pointerId); }catch(err){}
+  e.preventDefault();
+  if(!G||screen!=='playing') return;
+  tapMark={x:p.x,y:p.y,at:performance.now()};
+  if(hoseMode&&!choiceDoor&&!G.over){
+    // don't spray yet: a quick release is a tap and must move him
+    press={id:e.pointerId,at:performance.now(),cx:e.clientX,cy:e.clientY,spraying:false,timer:null};
+    press.timer=setTimeout(()=>{
+      if(press&&press.id===e.pointerId){ press.spraying=true; aim.down=true; }
+    },HOLD_MS);
+  }else{
+    press={id:e.pointerId,at:performance.now(),cx:e.clientX,cy:e.clientY,spraying:false,timer:null};
+    handleTap(p); // move/act immediately, on the tap itself
+  }
+});
+cvs.addEventListener('pointerup',e=>{
+  if(!press||press.id!==e.pointerId) return;
+  const wasSpraying=press.spraying;
+  endPress();
+  if(hoseMode&&!wasSpraying&&G&&screen==='playing'&&!choiceDoor){
+    // quick tap while HOSE was on: hose off, and he goes where you tapped
+    hoseMode=false; updateHUD(true);
+    handleTap(canvasPos(e));
+  }
+});
+cvs.addEventListener('pointercancel',e=>{
+  if(press&&press.id===e.pointerId) endPress();
+});
+cvs.addEventListener('contextmenu',e=>e.preventDefault());
+function resizeCanvas(){
+  const r=cvs.getBoundingClientRect();
+  if(r.width<10||r.height<10) return;
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  cvs.width=Math.round(r.width*dpr); cvs.height=Math.round(r.height*dpr);
+}
+window.addEventListener('resize',resizeCanvas);
+window.addEventListener('orientationchange',()=>setTimeout(resizeCanvas,120));
+
+/* ================= UI WIRING ================= */
+function toggleMute(){
+  muted=!muted; career.muted=muted; ofSaveCareer();
+  if(master) master.gain.value=muted?0:0.55;
+  $('btnMute').textContent=muted?'Sound Off':'Sound On';
+}
+let handbookReturn='title';
+function openHandbook(){
+  handbookReturn=screen;
+  if(screen==='playing') screen='paused';
+  $('handbookScr').classList.add('on');
+}
+function pauseGame(on){
+  if(on&&screen==='playing'){ screen='paused'; $('pauseScr').classList.add('on');
+    if(fireGain)fireGain.gain.value=0; if(sprayGain)sprayGain.gain.value=0; }
+  else if(!on&&screen==='paused'){ screen='playing'; $('pauseScr').classList.remove('on'); }
+}
+document.querySelectorAll('.shiftBtn').forEach(b=>b.addEventListener('click',()=>{
+  initAudio(); newShift(parseInt(b.dataset.shift,10),1);
+}));
+$('btnTitleHandbook').addEventListener('click',()=>{ initAudio(); openHandbook(); });
+$('btnPauseHandbook').addEventListener('click',()=>{ initAudio(); openHandbook(); });
+$('btnCloseHandbook').addEventListener('click',()=>{
+  $('handbookScr').classList.remove('on');
+  screen=handbookReturn;
+  if(screen==='title') $('titleScr').classList.add('on');
+  if(screen==='paused') $('pauseScr').classList.add('on');
+});
+$('btnHose').addEventListener('click',()=>{
+  initAudio();
+  if(!G||screen!=='playing') return;
+  if(!G.hose.connected){ setPrompt('Line is down — tap a <b>standpipe</b> or the truck to reconnect first.'); return; }
+  if(G.player.carrying){ setPrompt('Hands full carrying '+G.player.carrying.name+' — tap <b>EXIT</b> first.'); return; }
+  hoseMode=!hoseMode; aim.down=false;
+  if(hoseMode) cancelAuto();
+  updateHUD(true);
+});
+$('btnThermal').addEventListener('click',()=>{
+  initAudio();
+  if(!G||screen!=='playing') return;
+  if(G.thermalBatt>4||G.thermal){ G.thermal=!G.thermal; beep(G.thermal?990:660,.09,'square',.06); }
+  else setPrompt('Thermal battery dead — it recharges while off, or tap the truck.');
+  updateHUD(true);
+});
+$('btnExit').addEventListener('click',()=>{ initAudio(); startExit(); });
+$('btnStop').addEventListener('click',()=>{
+  initAudio(); cancelAuto();
+  setPrompt('Staying put. Tap where to go next.');
+});
+$('btnVentFirst').addEventListener('click',()=>{ initAudio(); resolveDoorChoice(true); });
+$('btnOpenAnyway').addEventListener('click',()=>{ initAudio(); resolveDoorChoice(false); });
+$('btnMute').addEventListener('click',()=>{ initAudio(); toggleMute(); });
+$('btnPause').addEventListener('click',()=>{ if(screen==='playing')pauseGame(true); else if(screen==='paused')pauseGame(false); });
+$('btnResume').addEventListener('click',()=>pauseGame(false));
+$('btnQuit').addEventListener('click',()=>{
+  cancelAuto(); hoseMode=false;
+  $('pauseScr').classList.remove('on'); screen='title'; $('titleScr').classList.add('on');
+  if(fireGain)fireGain.gain.value=0; if(sprayGain)sprayGain.gain.value=0;
+  setPrompt('Pick an alarm to roll out.');
+});
+$('btnMenu').addEventListener('click',()=>{
+  $('reportScr').classList.remove('on'); screen='title'; $('titleScr').classList.add('on'); renderCareer();
+  setPrompt('Pick an alarm to roll out.');
+});
+$('btnRetry').addEventListener('click',()=>{ initAudio(); newShift(G.shiftNum,G.alarm); });
+$('btnNext').addEventListener('click',()=>{
+  initAudio();
+  if(G.shiftNum===0) newShift(0,G.alarm+1);
+  else if(G.shiftNum<3) newShift(G.shiftNum+1,1);
+  else newShift(0,1); // after Alarm 3 the night rolls into the Long Night
+});
+
+/* ================= LOOP & INIT ================= */
+function frame(ts){
+  requestAnimationFrame(frame);
+  const dt=Math.min(0.05,(ts-lastTs)/1000||0.016); lastTs=ts;
+  document.body.classList.toggle('playing',screen==='playing');
+  if(screen==='playing') update(dt);
+  draw(ts/1000);
+}
+// backdrop scene behind the title
+newShift(2,1);
+screen='title';
+$('titleScr').classList.add('on');
+$('radioText').textContent='Ladder 9, stand by for assignment.';
+if(career.muted){muted=true;$('btnMute').textContent='Sound Off';}
+renderCareer();
+setPrompt('Pick an alarm to roll out.');
+updateHUD(true);
+resizeCanvas();
+requestAnimationFrame(frame);
+window.LADDER9={get G(){return G},get screen(){return screen},get autoGoal(){return autoGoal},
+  get choiceDoor(){return choiceDoor},get hoseMode(){return hoseMode},get aim(){return aim},
+  get view(){return view},
+  setHoseMode:v=>{hoseMode=!!v},
+  newShift,ventHere,setLadder,handleTap,startExit,climbBulkheadDown,climbBulkheadUp,bulkX,
+  resolveDoorChoice,cancelAuto,step:dt=>update(dt)};
+</script>
+<script>
+(function(){var K='ofsave_ladder9';var b=document.createElement('button');b.textContent='\u21ba Reset';b.title='Reset saved progress for this game';b.style.cssText='position:fixed;left:10px;bottom:10px;z-index:99999;opacity:.4;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid #888;background:#111;color:#fff;cursor:pointer';b.onmouseenter=function(){b.style.opacity='1'};b.onmouseleave=function(){b.style.opacity='.4'};b.onclick=function(){if(confirm('Reset all saved progress for this game?')){try{localStorage.removeItem(K)}catch(e){}location.reload()}};document.body.appendChild(b)})();
+</script>
+</body>
+</html>

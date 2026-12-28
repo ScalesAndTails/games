@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Don’t Wake The Heather</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#e9e4ee;--ink:#2a1f33;--bar:#c9bfd6;--hot:#e0457b;--card:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1724;--ink:#f1eaf7;--bar:#3a2f47;--card:#2b2236}}
+:root[data-theme="dark"]{--bg:#1d1724;--ink:#f1eaf7;--bar:#3a2f47;--card:#2b2236}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;touch-action:manipulation;overflow:hidden}
+.hud{padding:10px 16px 4px;display:flex;flex-direction:column;gap:6px}
+.row{display:flex;justify-content:space-between;font-weight:700;font-size:1.05rem}
+.bar{height:12px;border-radius:6px;background:var(--bar);overflow:hidden}
+#fill{height:100%;width:0;background:linear-gradient(90deg,#8fd16a,#f2c230,var(--hot));transition:width .08s}
+#hint{min-height:1.4em;font-size:.95rem;opacity:.85;text-align:center}
+#stage{position:relative;flex:1;min-height:0;display:flex;justify-content:center}
+svg{height:100%;max-width:100%;touch-action:manipulation}
+.p{cursor:pointer}
+.shake{animation:sh .07s infinite}
+@keyframes sh{0%{transform:translate(-3px,0)}50%{transform:translate(3px,1px)}100%{transform:translate(-3px,-1px)}}
+#ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(20,10,30,.55)}
+#ov .card{background:var(--card);border-radius:20px;padding:24px;max-width:340px;text-align:center}
+#ov h1{margin:0 0 8px;font-size:1.7rem;line-height:1.15}
+#ov p{margin:0 0 16px;line-height:1.45}
+button{font:inherit;font-weight:700;background:var(--hot);color:#fff;border:0;border-radius:12px;padding:12px 22px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.shake{animation:none}}
+</style>
+<style id="onlyfarms-hlock">html,body{overflow-x:clip!important;overscroll-behavior-x:none!important;max-width:100%!important}body{margin-left:auto!important;margin-right:auto!important;touch-action:pan-y pinch-zoom}</style><style id="vscroll-fix">
+/* Phone: menus/panels scroll vertically instead of cutting off. Horizontal lock preserved. */
+@media (max-width:700px){
+ [id*="menu" i],[class*="menu" i],[id*="panel" i],[class*="panel" i],
+ [id*="modal" i],[class*="modal" i],[id*="overlay" i],[class*="overlay" i],
+ [id*="dialog" i],[class*="dialog" i],[id*="popup" i],[class*="popup" i],
+ [id*="screen" i],[class*="screen" i],[id*="intro" i],[class*="intro" i],
+ [id*="shop" i],[class*="shop" i],[id*="inventory" i],[class*="inventory" i],
+ [id*="settings" i],[class*="settings" i],[id*="options" i],[class*="options" i],
+ [id*="pause" i],[class*="pause" i],[id*="window" i],[class*="window" i],
+ #card,#custom,#title{
+  max-height:calc(100dvh - 10px)!important;overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:thin}
+ [id*="menu" i],[class*="menu" i],[id*="panel" i],[class*="panel" i],
+ [id*="modal" i],[class*="modal" i],[id*="overlay" i],[class*="overlay" i],
+ [id*="dialog" i],[class*="dialog" i],[id*="popup" i],[class*="popup" i],
+ #card,#custom,#title{touch-action:pan-y}
+}
+</style>
+</head>
+<body>
+<div class="hud">
+  <div class="row"><span>Score: <span id="sc">0</span></span><span>Best: <span id="bs">0</span></span></div>
+  <div class="bar" aria-label="Annoyance"><div id="fill"></div></div>
+  <div id="hint">Poke her face. Stop when she stares.</div>
+</div>
+<div id="stage">
+<svg id="svg" viewBox="0 0 400 560" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><rect width="22" height="22" fill="#6a676d"/><circle cx="11" cy="11" r="8" fill="#7a777e"/><circle cx="11" cy="9" r="4" fill="#85828a"/></pattern>
+  </defs>
+  <rect width="400" height="560" fill="#d3d6cf"/>
+  <rect y="190" width="400" height="370" fill="#55595d"/>
+  <rect x="-10" y="40" width="340" height="270" rx="44" fill="url(#dots)"/>
+  <rect x="250" y="300" width="160" height="260" rx="30" fill="#5f6368"/>
+  <rect x="215" y="210" width="130" height="110" rx="14" transform="rotate(24 280 265)" fill="#bfe3e0"/>
+  <g class="p" id="body">
+    <ellipse cx="200" cy="520" rx="260" ry="150" fill="#b8e12c"/>
+    <path d="M285 470 L400 430 L400 560 L300 560 Z" fill="#a7cf22"/>
+    <text x="268" y="520" transform="rotate(-18 268 520)" font-size="34" font-weight="900" font-family="Impact,Arial Black,sans-serif" fill="#222">WARNING</text>
+  </g>
+  <g id="head" style="transform-origin:200px 340px">
+    <g class="p">
+      <ellipse cx="96" cy="332" rx="14" ry="22" fill="#e1ac8d"/>
+      <rect x="92" y="338" width="6" height="30" rx="3" fill="#fff"/>
+      <ellipse cx="200" cy="305" rx="108" ry="125" fill="#e9b99b"/>
+      <ellipse cx="135" cy="335" rx="20" ry="12" fill="#e79a8c" opacity=".55"/>
+      <ellipse cx="268" cy="340" rx="20" ry="12" fill="#e79a8c" opacity=".55"/>
+      <path d="M92 300 Q70 185 170 165 Q285 150 308 255 Q258 212 205 225 Q140 232 118 300 Z" fill="#3a1f45"/>
+      <path d="M95 280 Q85 200 165 178 Q130 205 125 270 Z" fill="#7a2f9e"/>
+      <ellipse cx="200" cy="322" rx="19" ry="14" fill="#dca283"/>
+      <circle cx="187" cy="327" r="3.5" fill="#5ec6d8"/>
+      <g id="eSleep"><path d="M140 285 Q160 296 180 285" stroke="#2a1a22" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M222 288 Q242 299 262 288" stroke="#2a1a22" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+      <g id="eOpen" style="display:none"><ellipse cx="160" cy="284" rx="13" ry="9" fill="#fff"/><circle cx="164" cy="285" r="6" fill="#3b2a22"/><ellipse cx="242" cy="287" rx="13" ry="9" fill="#fff"/><circle cx="246" cy="288" r="6" fill="#3b2a22"/><path d="M140 262 Q160 254 180 262M222 265 Q242 257 262 265" stroke="#2a1a22" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+      <g id="eAngry" style="display:none"><ellipse cx="160" cy="284" rx="13" ry="7" fill="#fff"/><circle cx="162" cy="285" r="6" fill="#c0182f"/><ellipse cx="242" cy="287" rx="13" ry="7" fill="#fff"/><circle cx="240" cy="288" r="6" fill="#c0182f"/><path d="M138 262 L184 280M266 265 L220 282" stroke="#2a1a22" stroke-width="7" fill="none" stroke-linecap="round"/></g>
+      <g id="mBlep"><ellipse cx="200" cy="372" rx="27" ry="19" fill="#8a2f3c"/><ellipse cx="200" cy="380" rx="19" ry="12" fill="#ee8f9a"/><circle cx="200" cy="364" r="5" fill="#2b8fe8"/></g>
+      <g id="mFlat" style="display:none"><path d="M175 376 Q200 368 225 376" stroke="#8a2f3c" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+      <g id="mGrowl" style="display:none"><path d="M165 366 Q200 350 235 366 Q222 396 200 396 Q178 396 165 366Z" fill="#6e1626"/><path d="M175 363 L182 376 L189 359M211 359 L218 376 L225 363" fill="#fff" stroke="#fff" stroke-width="2"/></g>
+    </g>
+  </g>
+  <g id="fx" pointer-events="none"></g>
+</svg>
+<div id="ov"><div class="card"><h1>Don’t Wake The Heather</h1><p>Tap her to poke. Each poke makes her more annoyed. When she stares, stop poking. If she growls, you lose.</p><button id="go">Start poking</button></div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let st='title',meter=0,score=0,best=0,wt=null,last=performance.now(),ac;
+try{best=+localStorage.getItem('pokeBest')||0}catch(e){}
+$('bs').textContent=best;
+function face(e,m){['eSleep','eOpen','eAngry'].forEach(i=>$(i).style.display=i===e?'':'none');['mBlep','mFlat','mGrowl'].forEach(i=>$(i).style.display=i===m?'':'none')}
+function A(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();return ac}
+function blip(f){try{const a=A(),o=a.createOscillator(),g=a.createGain();o.frequency.value=f;g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.12);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.13)}catch(e){}}
+function growl(d,v){try{const a=A(),o=a.createOscillator(),l=a.createOscillator(),lg=a.createGain(),g=a.createGain();o.type='sawtooth';o.frequency.value=60;l.frequency.value=24;lg.gain.value=22;l.connect(lg).connect(o.frequency);g.gain.setValueAtTime(.0001,a.currentTime);g.gain.linearRampToValueAtTime(v,a.currentTime+.05);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d);o.connect(g).connect(a.destination);o.start();l.start();o.stop(a.currentTime+d+.05);l.stop(a.currentTime+d+.05)}catch(e){}}
+function show(h,p,b){$('ov').querySelector('h1').textContent=h;$('ov').querySelector('p').textContent=p;$('go').textContent=b;$('ov').style.display='flex'}
+function start(){st='play';meter=0;score=0;$('sc').textContent=0;$('ov').style.display='none';$('head').classList.remove('shake');face('eSleep','mBlep');$('hint').textContent='Poke her face. Stop when she stares.'}
+$('go').onclick=start;
+function startWarn(){
+  st='warn';face('eAngry','mFlat');$('head').classList.add('shake');$('hint').textContent='She’s staring. Don’t poke!';growl(.8,.07);
+  wt=setTimeout(()=>{st='play';meter=25;score+=5;$('sc').textContent=score;$('head').classList.remove('shake');face('eSleep','mBlep');$('hint').textContent='She looked away. +5 for patience.'},1000+Math.random()*600);
+}
+function lose(){
+  st='over';clearTimeout(wt);face('eAngry','mGrowl');$('head').classList.add('shake');growl(1,.3);$('hint').textContent='GRRRR!';
+  if(score>best){best=score;$('bs').textContent=best;try{localStorage.setItem('pokeBest',best)}catch(e){}}
+  setTimeout(()=>{$('head').classList.remove('shake');show('She growled. You lose.','You scored '+score+'. Best: '+best+'.','Try again')},900);
+}
+const words=['boop','hm?','mmph','…','poke!','eh?','*sigh*'];
+$('svg').addEventListener('pointerdown',e=>{
+  if(st==='title'||st==='over')return;
+  const t=e.target.closest('.p');if(!t)return;
+  if(st==='warn'){lose();return}
+  const svg=$('svg'),pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(svg.getScreenCTM().inverse());
+  score++;$('sc').textContent=score;meter=Math.min(100,meter+12+Math.random()*8);blip(380+Math.random()*200);
+  if(t.id!=='body')$('head').animate([{transform:'scale(1)'},{transform:'scale(1.05,.95)'},{transform:'scale(1)'}],{duration:160});
+  const ns='http://www.w3.org/2000/svg',c=document.createElementNS(ns,'circle');c.setAttribute('cx',q.x);c.setAttribute('cy',q.y);c.setAttribute('r',12);c.setAttribute('fill','#fff');c.setAttribute('stroke','#2a1f33');c.setAttribute('stroke-width',3);$('fx').appendChild(c);
+  c.animate([{opacity:1,transform:'scale(.6)'},{opacity:0,transform:'scale(1.6)'}],{duration:300}).onfinish=()=>c.remove();
+  const x=document.createElementNS(ns,'text');x.textContent=words[Math.floor(Math.random()*words.length)];x.setAttribute('x',q.x+16);x.setAttribute('y',q.y-10);x.setAttribute('font-size',22);x.setAttribute('font-weight',800);x.setAttribute('fill','#fff');x.setAttribute('stroke','#2a1f33');x.setAttribute('stroke-width',4);x.setAttribute('paint-order','stroke');$('fx').appendChild(x);
+  x.animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-40px)'}],{duration:700}).onfinish=()=>x.remove();
+  if(meter>=100||(meter>45&&Math.random()<(meter-35)/70))startWarn();
+});
+function loop(n){
+  const dt=(n-last)/1000;last=n;
+  if(st==='play'){meter=Math.max(0,meter-9*dt);face(meter<35?'eSleep':'eOpen',meter<35?'mBlep':'mFlat')}
+  $('fill').style.width=meter+'%';
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+<script>(function(){var b=document.createElement('button');b.textContent='\u21BA Reset';b.setAttribute('aria-label','Reset progress');b.style.cssText='position:fixed;left:8px;bottom:8px;z-index:999999;opacity:.4;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid #888;background:#222;color:#fff;cursor:pointer';b.onmouseenter=function(){b.style.opacity='1'};b.onmouseleave=function(){b.style.opacity='.4'};b.onclick=function(){if(confirm('Start over? Your saved progress for this game will be erased.')){['pokeBest','ofsave_dontwaketheheather'].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});location.reload();}};(document.body||document.documentElement).appendChild(b);})();</script>
+</body>
+</html>

@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="UTF-8" />
+  <title>Centipede Clone</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #000;
+      color: #0f0;
+      font-family: monospace;
+      overflow: hidden;
+    }
+    #gameContainer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 10px;
+    }
+    #hud {
+      width: 480px;
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      color: #0f0;
+      font-size: 14px;
+    }
+    canvas {
+      border: 2px solid #0f0;
+      background: #000;
+      image-rendering: pixelated;
+    }
+    #info {
+      margin-top: 6px;
+      font-size: 12px;
+      color: #0f0;
+      text-align: center;
+    }
+    #titleOverlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 480px;
+      height: 640px;
+      margin: 0 auto;
+      right: 0;
+      color: #0f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(0,80,0,0.9), rgba(0,0,0,0.98));
+      border: 2px solid #0f0;
+      pointer-events: auto;
+    }
+    #titleOverlay h1 {
+      margin: 0 0 10px 0;
+      font-size: 32px;
+      text-shadow: 0 0 8px #0f0;
+    }
+    #titleOverlay p {
+      margin: 4px 0;
+      font-size: 14px;
+    }
+    #titleOverlay .small {
+      font-size: 11px;
+      opacity: 0.8;
+      margin-top: 10px;
+    }
+  </style>
+<style id="mobile-fix">html,body{max-width:100vw;overflow-x:hidden;overflow-y:auto}canvas{max-width:96vw;height:auto;touch-action:none}body{padding-bottom:84px}#hud{width:96vw;max-width:480px}canvas{width:min(96vw,480px)}#titleOverlay{width:min(96vw,480px);height:min(640px,calc(100dvh - 96px));min-height:360px;cursor:pointer}#info{max-width:96vw}</style><style id="onlyfarms-hlock">html,body{overflow-x:clip!important;overscroll-behavior-x:none!important;max-width:100%!important}body{margin-left:auto!important;margin-right:auto!important;touch-action:pan-y pinch-zoom}</style><style id="vscroll-fix">
+/* Phone: menus/panels scroll vertically instead of cutting off. Horizontal lock preserved. */
+@media (max-width:700px){
+ [id*="menu" i],[class*="menu" i],[id*="panel" i],[class*="panel" i],
+ [id*="modal" i],[class*="modal" i],[id*="overlay" i],[class*="overlay" i],
+ [id*="dialog" i],[class*="dialog" i],[id*="popup" i],[class*="popup" i],
+ [id*="screen" i],[class*="screen" i],[id*="intro" i],[class*="intro" i],
+ [id*="shop" i],[class*="shop" i],[id*="inventory" i],[class*="inventory" i],
+ [id*="settings" i],[class*="settings" i],[id*="options" i],[class*="options" i],
+ [id*="pause" i],[class*="pause" i],[id*="window" i],[class*="window" i],
+ #card,#custom,#title{
+  max-height:calc(100dvh - 10px)!important;overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:thin}
+ [id*="menu" i],[class*="menu" i],[id*="panel" i],[class*="panel" i],
+ [id*="modal" i],[class*="modal" i],[id*="overlay" i],[class*="overlay" i],
+ [id*="dialog" i],[class*="dialog" i],[id*="popup" i],[class*="popup" i],
+ #card,#custom,#title{touch-action:pan-y}
+}
+</style>
+</head>
+<body>
+<div id="gameContainer">
+  <div id="hud">
+    <div>Score: <span id="score">0</span></div>
+    <div>Lives: <span id="lives">3</span></div>
+    <div>Level: <span id="level">1</span></div><div>High: <span id="highScore">0</span></div>
+  </div>
+  <canvas id="game" width="480" height="640"></canvas>
+  <div id="info">
+    Move: ← → &nbsp;&nbsp; Shoot: Space &nbsp;&nbsp; Start: Enter<br/>
+    Kill the centipede segments. Mushrooms block shots and redirect segments.
+  </div>
+</div>
+
+<div id="titleOverlay">
+  <h1>CENTIPEDE</h1>
+  <p>Move: ← → &nbsp;&nbsp; Shoot: Space</p>
+  <p>Press <b>Enter</b> to start</p>
+  <p class="small">Mushrooms block shots and force the centipede to drop and turn.</p>
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  // --- CONFIG ---
+  const CANVAS_WIDTH = 480;
+  const CANVAS_HEIGHT = 640;
+  const GRID_SIZE = 16;
+  const COLS = CANVAS_WIDTH / GRID_SIZE;
+  const ROWS = CANVAS_HEIGHT / GRID_SIZE;
+
+  const PLAYER_SPEED = 5;
+  const BULLET_SPEED = 10;
+  const CENTIPEDE_SPEED_BASE = 1.2;
+  const CENTIPEDE_SEGMENTS_START = 12;
+  const MUSHROOM_DENSITY = 0.08;
+  const PLAYER_AREA_ROWS = 5;
+  const SHOT_COOLDOWN = 150; // ms
+
+  const MUSHROOM_MAX_HEALTH = 4;
+  const SCORE_SEGMENT = 10;
+  const SCORE_MUSHROOM = 1;
+  const SCORE_HEAD = 50;
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+
+  const scoreEl = document.getElementById("score");
+  const livesEl = document.getElementById("lives");
+  const levelEl = document.getElementById("level");
+  const highScoreEl = document.getElementById("highScore");
+  const titleOverlay = document.getElementById("titleOverlay");
+
+  // --- INPUT STATE ---
+  const keys = {
+    left: false,
+    right: false,
+    shoot: false,
+    start: false
+  };
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
+    if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
+    if (e.code === "Space") {
+      keys.shoot = true;
+      e.preventDefault();
+    }
+    if (e.code === "Enter") {
+      keys.start = true;
+      e.preventDefault();
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
+    if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
+    if (e.code === "Space") keys.shoot = false;
+    if (e.code === "Enter") keys.start = false;
+  });
+
+  // --- SOUND ENGINE ---
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  function playSound(type) {
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+
+    o.connect(g);
+    g.connect(audioCtx.destination);
+
+    if (type === "shoot") {
+      o.type = "square";
+      o.frequency.setValueAtTime(900, audioCtx.currentTime);
+      g.gain.setValueAtTime(0.2, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+    }
+
+    if (type === "hit") {
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(220, audioCtx.currentTime);
+      g.gain.setValueAtTime(0.3, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+    }
+
+    if (type === "death") {
+      o.type = "triangle";
+      o.frequency.setValueAtTime(120, audioCtx.currentTime);
+      g.gain.setValueAtTime(0.4, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+    }
+
+    o.start();
+    o.stop(audioCtx.currentTime + 0.5);
+  }
+
+
+  
+  function playSpiderSound(){
+    if(audioCtx.state!=='running') return;
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type='sawtooth'; o.frequency.value=80;
+    o.connect(g); g.connect(audioCtx.destination);
+    g.gain.value=0.08;
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.12);
+    o.start(); o.stop(audioCtx.currentTime+0.12);
+  }
+
+  function playFleaSound(){
+    if(audioCtx.state!=='running') return;
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type='square'; o.frequency.value=1400;
+    o.connect(g); g.connect(audioCtx.destination);
+    g.gain.value=0.10;
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.05);
+    o.start(); o.stop(audioCtx.currentTime+0.05);
+  }
+
+  function playScorpionSound(){
+    if(audioCtx.state!=='running') return;
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type='triangle'; o.frequency.value=30;
+    o.connect(g); g.connect(audioCtx.destination);
+    g.gain.value=0.10;
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.18);
+    o.start(); o.stop(audioCtx.currentTime+0.18);
+  }
+
+// --- GAME STATE ---
+  let player;
+  let bullets;
+  let mushrooms;
+  let centipede;
+  let spiders=[];
+  let fleas=[];
+  let scorpions=[];
+  let floatingScores=[];
+  let score = 0;
+  let lives = 10;
+  let level = 1;
+  let gameOver = false;
+  let inTitle = true;
+  let lastShotTime = 0;
+  let spiderBuzz=0,fleaBuzz=0,scorpionBuzz=0;
+
+  function randInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function clamp(v, min, max) {
+    return v < min ? min : (v > max ? max : v);
+  }
+
+  function now() {
+    return performance.now();
+  }
+
+  function createPlayer() {
+    return {
+      x: CANVAS_WIDTH / 2,
+      y: CANVAS_HEIGHT - GRID_SIZE * 1.5,
+      width: GRID_SIZE,
+      height: GRID_SIZE,
+    };
+  }
+
+  function createBullet(x, y) {
+    return {
+      x: x,
+      y: y,
+      radius: 3,
+      active: true
+    };
+  }
+
+  function createMushroom(col, row) {
+    return {
+      col: col,
+      row: row,
+      health: MUSHROOM_MAX_HEALTH
+    };
+  }
+
+  function createSegment(col, row, dir, isHead) {
+    return {
+      col: col,
+      row: row,
+      dir: dir,
+      isHead: isHead,
+      x: col * GRID_SIZE + GRID_SIZE / 2,
+      y: row * GRID_SIZE + GRID_SIZE / 2,
+    };
+  }
+
+  function initLevel() {
+    bullets = [];
+    mushrooms = [];
+    centipede = [];
+    spiders=[];
+    fleas=[];
+    scorpions=[];
+    spiders.push({x:0,y:CANVAS_HEIGHT-140,dx:2,health:3,size:14});
+    fleas.push({x:Math.random()*CANVAS_WIDTH,y:0,dy:2.5,health:1,size:8});
+    scorpions.push({x:0,y:GRID_SIZE*8,dx:3,health:2,size:12});
+
+    for (let r = 2; r < ROWS - PLAYER_AREA_ROWS - 1; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (Math.random() < MUSHROOM_DENSITY) {
+          mushrooms.push(createMushroom(c, r));
+        }
+      }
+    }
+
+    const segmentsCount = CENTIPEDE_SEGMENTS_START + (level - 1) * 2;
+    let startCol = 0;
+    let row = 0;
+    let dir = 1;
+    for (let i = 0; i < segmentsCount; i++) {
+      const col = startCol + i;
+      centipede.push(createSegment(col, row, dir, i === 0));
+    }
+
+    player = createPlayer();
+  }
+
+  function resetGame() {
+    score = 0;
+    lives = 10;
+    level = 1;
+    gameOver = false;
+    updateHUD();
+    initLevel();
+  }
+
+  function bulletHitsMushroom(bullet, mushroom) {
+    const mx = mushroom.col * GRID_SIZE + GRID_SIZE / 2;
+    const my = mushroom.row * GRID_SIZE + GRID_SIZE / 2;
+    const dx = bullet.x - mx;
+    const dy = bullet.y - my;
+    const distSq = dx * dx + dy * dy;
+    const r = GRID_SIZE / 2;
+    return distSq < (r * r);
+  }
+
+  function bulletHitsSegment(bullet, segment) {
+    const dx = Math.abs(bullet.x - segment.x);
+    const dy = Math.abs(bullet.y - segment.y);
+    return dx < GRID_SIZE / 2 && dy < GRID_SIZE / 2;
+  }
+
+  function segmentHitsPlayer(segment, player) {
+    const dx = Math.abs(segment.x - player.x);
+    const dy = Math.abs(segment.y - player.y);
+    return dx < (GRID_SIZE * 0.6) && dy < (GRID_SIZE * 0.6);
+  }
+
+  function mushroomAt(col, row) {
+    return mushrooms.find(m => m.col === col && m.row === row);
+  }
+
+  function updatePlayer(dt) {
+    if (keys.left) {
+      player.x -= PLAYER_SPEED;
+    }
+    if (keys.right) {
+      player.x += PLAYER_SPEED;
+    }
+    const minX = GRID_SIZE / 2;
+    const maxX = CANVAS_WIDTH - GRID_SIZE / 2;
+    player.x = clamp(player.x, minX, maxX);
+
+    if (keys.shoot) {
+      const t = now();
+      if (t - lastShotTime > SHOT_COOLDOWN) {
+        bullets.push(createBullet(player.x, player.y - GRID_SIZE / 2));
+        playSound("shoot");
+        lastShotTime = t;
+      }
+    }
+  }
+
+  function updateBullets(dt) {
+    for (let b of bullets) {
+      if (!b.active) continue;
+      b.y -= BULLET_SPEED;
+      if (b.y < 0) {
+        b.active = false;
+      }
+    }
+
+    for (let b of bullets) {
+      if (!b.active) continue;
+
+      for (let m of mushrooms) {
+        if (bulletHitsMushroom(b, m)) {
+          b.active = false;
+          m.health--;
+          score += SCORE_MUSHROOM;
+          playSound("hit");
+          if (m.health <= 0) {
+            mushrooms = mushrooms.filter(mm => mm !== m);
+          }
+          break;
+        }
+      }
+      if (!b.active) continue;
+
+      for (let i = 0; i < centipede.length; i++) {
+        const s = centipede[i];
+        if (bulletHitsSegment(b, s)) {
+          b.active = false;
+
+          score += s.isHead ? SCORE_HEAD : SCORE_SEGMENT;
+          playSound("hit");
+
+          const newMush = createMushroom(s.col, s.row);
+          mushrooms.push(newMush);
+
+          centipede.splice(i, 1);
+
+          if (centipede.length > 0) {
+            centipede[0].isHead = true;
+          }
+
+          break;
+        }
+      }
+    }
+
+    bullets = bullets.filter(b => b.active);
+  }
+
+  function updateCentipede(dt) {
+    if (centipede.length === 0) return;
+
+    const speed = CENTIPEDE_SPEED_BASE + (level - 1) * 0.2;
+
+    for (let i = 0; i < centipede.length; i++) {
+      const s = centipede[i];
+
+      if (i === 0) {
+        s.x += s.dir * speed;
+
+        if (s.x < GRID_SIZE / 2) {
+          s.x = GRID_SIZE / 2;
+          s.dir = 1;
+          s.y += GRID_SIZE;
+        } else if (s.x > CANVAS_WIDTH - GRID_SIZE / 2) {
+          s.x = CANVAS_WIDTH - GRID_SIZE / 2;
+          s.dir = -1;
+          s.y += GRID_SIZE;
+        } else {
+          const nextCol = s.dir > 0
+            ? Math.floor((s.x + GRID_SIZE / 2) / GRID_SIZE)
+            : Math.floor((s.x - GRID_SIZE / 2) / GRID_SIZE);
+          const nextRow = Math.floor(s.y / GRID_SIZE);
+          if (mushroomAt(nextCol, nextRow)) {
+            s.y += GRID_SIZE;
+            s.dir *= -1;
+          }
+        }
+
+        if (s.y > CANVAS_HEIGHT - GRID_SIZE) {
+          s.y = 0;
+        }
+
+        s.col = Math.floor(s.x / GRID_SIZE);
+        s.row = Math.floor(s.y / GRID_SIZE);
+      } else {
+        const prev = centipede[i - 1];
+        const dx = prev.x - s.x;
+        const dy = prev.y - s.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const targetDist = GRID_SIZE;
+        if (dist > 0.1) {
+          const move = Math.min(speed, dist - targetDist);
+          if (move > 0) {
+            s.x += (dx / dist) * move;
+            s.y += (dy / dist) * move;
+          }
+        }
+        s.col = Math.floor(s.x / GRID_SIZE);
+        s.row = Math.floor(s.y / GRID_SIZE);
+        s.dir = prev.dir;
+      }
+    }
+
+    for (let s of centipede) {
+      if (segmentHitsPlayer(s, player)) {
+        handlePlayerHit();
+        break;
+      }
+    }
+  }
+
+  function handlePlayerHit() {
+    lives--;
+    updateHUD();
+    playSound("death");
+    if (lives <= 0) {
+      gameOver = true;
+      return;
+    }
+    player = createPlayer();
+    bullets = [];
+  }
+
+  function checkLevelComplete() {
+    if (centipede.length === 0) {
+      if(level>=100){
+        gameOver=true;
+        return;
+      }
+      level++;
+      updateHUD();
+      initLevel();
+    }
+  }
+
+  function updateHUD() {
+    scoreEl.textContent = score;
+    livesEl.textContent = lives;
+    levelEl.textContent = level;
+    const hs=Math.max(score, Number(localStorage.getItem('centipedeHighScore')||0));
+    localStorage.setItem('centipedeHighScore', hs);
+    highScoreEl.textContent = hs;
+  }
+
+  function clearScreen() {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  }
+
+  function drawPlayer() {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.fillStyle = "#0f0";
+    ctx.beginPath();
+    ctx.moveTo(0, -GRID_SIZE / 2);
+    ctx.lineTo(GRID_SIZE / 2, GRID_SIZE / 2);
+    ctx.lineTo(-GRID_SIZE / 2, GRID_SIZE / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBullets() {
+    ctx.fillStyle = "#ff0";
+    for (let b of bullets) {
+      if (!b.active) continue;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // NEW: mushroom graphics that look like mushrooms
+  
+  
+  function getLevelMushroomColor(){
+    const n=((level-1)%100);
+    const hue=(n*137.508)%360;
+    const s=70;
+    const l=55;
+    const a=s*Math.min(l,100-l)/100;
+    const f=(k)=>{
+      const x=l-a*Math.max(-1,Math.min(k-3,Math.min(9-k,1)));
+      return Math.round(255*x/100);
+    };
+    return [f((0+hue/30)%12),f((8+hue/30)%12),f((4+hue/30)%12)];
+  }
+
+  function getLevelCentipedeColor(){
+    const n=((level*7)%100);
+    return `hsl(${(n*53)%360},90%,55%)`;
+  }
+
+
+function drawMushrooms() {
+    for (let m of mushrooms) {
+      const x = m.col * GRID_SIZE + GRID_SIZE / 2;
+      const y = m.row * GRID_SIZE + GRID_SIZE / 2;
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      const ratio = m.health / MUSHROOM_MAX_HEALTH;
+      const base=getLevelMushroomColor();
+      const r=Math.floor(base[0]*ratio);
+      const g=Math.floor(base[1]*ratio);
+      const b=Math.floor(base[2]*ratio);
+      ctx.fillStyle=`rgb(${r},${g},${b})`;
+
+      ctx.beginPath();
+      ctx.arc(0, -2, GRID_SIZE * 0.45, Math.PI, 0);
+      ctx.fill();
+
+      ctx.fillStyle = "#ddd";
+      ctx.fillRect(-GRID_SIZE * 0.15, -2, GRID_SIZE * 0.3, GRID_SIZE * 0.5);
+
+      ctx.restore();
+    }
+  }
+
+  function drawCentipede() {
+    for (let i = 0; i < centipede.length; i++) {
+      const s = centipede[i];
+      ctx.save();
+      ctx.translate(s.x, s.y);
+
+      if (s.isHead) {
+        ctx.fillStyle = "#f00";
+      } else {
+        ctx.fillStyle = getLevelCentipedeColor();
+      }
+
+      ctx.beginPath();
+      ctx.arc(0, 0, GRID_SIZE * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (s.isHead) {
+        ctx.fillStyle = "#fff";
+        const eyeOffsetX = s.dir > 0 ? 3 : -3;
+        ctx.fillRect(eyeOffsetX - 2, -3, 3, 3);
+        ctx.fillRect(eyeOffsetX - 2, 1, 3, 3);
+      }
+
+      ctx.restore();
+    }
+  }
+
+  
+  function updateEnemies(){
+    spiders.forEach(s=>{s.x+=s.dx;if(s.x<0||s.x>CANVAS_WIDTH)s.dx*=-1;s.y+=Math.sin(s.x*0.05);if(Math.abs(s.x-player.x)<12&&Math.abs(s.y-player.y)<12)handlePlayerHit();});
+    fleas.forEach(f=>{f.y+=f.dy;if(Math.abs(f.x-player.x)<12&&Math.abs(f.y-player.y)<12)handlePlayerHit();});
+    scorpions.forEach(s=>{s.x+=s.dx;if(s.x>CANVAS_WIDTH)s.x=-20;if(Math.abs(s.x-player.x)<12&&Math.abs(s.y-player.y)<12)handlePlayerHit();});
+
+    bullets.forEach(b=>{
+      if(!b.active)return;
+      spiders.forEach(s=>{if(Math.abs(b.x-s.x)<s.size&&Math.abs(b.y-s.y)<s.size){s.health--;b.active=false;if(s.health<=0){score+=300;floatingScores.push({x:s.x,y:s.y,points:300,life:60});spiders=spiders.filter(x=>x!==s);}}});
+      fleas.forEach(f=>{if(Math.abs(b.x-f.x)<f.size&&Math.abs(b.y-f.y)<f.size){f.health--;b.active=false;if(f.health<=0){score+=200;floatingScores.push({x:f.x,y:f.y,points:200,life:60});fleas=fleas.filter(x=>x!==f);}}});
+      scorpions.forEach(s=>{if(Math.abs(b.x-s.x)<s.size&&Math.abs(b.y-s.y)<s.size){s.health--;b.active=false;if(s.health<=0){score+=400;floatingScores.push({x:s.x,y:s.y,points:400,life:60});scorpions=scorpions.filter(x=>x!==s);}}});
+    });
+
+    fleas=fleas.filter(f=>f.y<CANVAS_HEIGHT+20);
+    floatingScores.forEach(fs=>{fs.y-=0.5;fs.life--;});
+    floatingScores=floatingScores.filter(fs=>fs.life>0);
+
+    const t=performance.now();
+
+    // Each enemy type gets its own independent sound loop.
+    // A sound continues as long as at least one of that enemy exists.
+    if (spiders.length > 0 && t - spiderBuzz > 140) {
+      playSpiderSound();
+      spiderBuzz = t;
+    }
+
+    if (fleas.length > 0 && t - fleaBuzz > 260) {
+      playFleaSound();
+      fleaBuzz = t;
+    }
+
+    if (scorpions.length > 0 && t - scorpionBuzz > 160) {
+      playScorpionSound();
+      scorpionBuzz = t;
+    }
+  }
+
+  function drawEnemies(){
+    const spiderColor=`hsl(${(level*23)%360},100%,60%)`;
+    const fleaColor=`hsl(${(level*47)%360},100%,65%)`;
+    const scorpionColor=`hsl(${(level*71)%360},100%,60%)`;
+    spiders.forEach(s=>{
+      ctx.strokeStyle=spiderColor;
+      ctx.beginPath();ctx.arc(s.x,s.y,8,0,Math.PI*2);ctx.stroke();
+      for(let i=-1;i<=1;i+=2){ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x+12*i,s.y-8);ctx.stroke();ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x+12*i,s.y+8);ctx.stroke();}
+    });
+    fleas.forEach(f=>{
+      ctx.fillStyle=fleaColor;
+      ctx.beginPath();ctx.arc(f.x,f.y,5,0,Math.PI*2);ctx.fill();
+      ctx.fillRect(f.x-2,f.y-8,4,6);
+    });
+    scorpions.forEach(s=>{
+      ctx.strokeStyle=scorpionColor;
+      ctx.beginPath();ctx.moveTo(s.x-12,s.y);ctx.lineTo(s.x+8,s.y);ctx.stroke();
+      ctx.beginPath();ctx.arc(s.x+10,s.y-4,4,0,Math.PI*2);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(s.x-12,s.y);ctx.lineTo(s.x-18,s.y-8);ctx.stroke();
+    });
+  }
+
+
+  function drawFloatingScores(){
+    ctx.fillStyle='#fff';
+    ctx.font='14px monospace';
+    floatingScores.forEach(fs=>{
+      ctx.fillText('+'+fs.points, fs.x, fs.y);
+    });
+  }
+
+function drawGameOver() {
+    ctx.fillStyle = "rgba(0,0,0,0.7)";
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    ctx.fillStyle = "#f00";
+    ctx.textAlign = "center";
+    ctx.font = "32px monospace";
+    ctx.fillText(level>=100 ? "YOU BEAT THE GAME!" : "GAME OVER", CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 20);
+    ctx.font = "18px monospace";
+    ctx.fillStyle = "#0f0";
+    ctx.fillText("Final Score: " + score, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 10);
+    ctx.fillText("Tap or press Enter to restart", CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 40);
+  }
+
+
+  // Secret Ctrl+C cheat
+  window.addEventListener("keydown", (e) => {
+    if (e.ctrlKey && (e.key === "c" || e.key === "C")) {
+      level = 999999999999;
+      score = 999999999999;
+      lives = 10;
+      updateHUD();
+    }
+  });
+
+
+  let lastTime = now();
+
+  function loop() {
+    const currentTime = now();
+    const dt = (currentTime - lastTime) / 1000;
+    lastTime = currentTime;
+
+    if (inTitle) {
+      if (keys.start) {
+        inTitle = false;
+        titleOverlay.style.display = "none";
+        resetGame();
+      }
+      clearScreen();
+      requestAnimationFrame(loop);
+      return;
+    }
+
+    if (!gameOver) {
+      updatePlayer(dt);
+      updateBullets(dt);
+      updateCentipede(dt);
+      checkLevelComplete();
+      updateEnemies();
+    } else {
+      if (keys.start) {
+        resetGame();
+        gameOver = false;
+      }
+    }
+
+    clearScreen();
+    drawMushrooms();
+    drawCentipede();
+    drawPlayer();
+    drawBullets();
+    drawEnemies();
+    drawFloatingScores();
+
+    if (gameOver) {
+      drawGameOver();
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  // DJ Dec 21: touch like Centipedes 3D - drag to move, hold to fire, tap title to start/restart.
+  let pointerHeld=false;
+  function pointerToPlayer(e){const r=canvas.getBoundingClientRect();player.x=clamp((e.clientX-r.left)/r.width*CANVAS_WIDTH,GRID_SIZE/2,CANVAS_WIDTH-GRID_SIZE/2);player.y=clamp((e.clientY-r.top)/r.height*CANVAS_HEIGHT,CANVAS_HEIGHT-GRID_SIZE*7,CANVAS_HEIGHT-GRID_SIZE/2);}
+  canvas.addEventListener('pointerdown',e=>{e.preventDefault();canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId);pointerHeld=true;keys.shoot=true;pointerToPlayer(e);if(audioCtx.state==='suspended')audioCtx.resume();});
+  canvas.addEventListener('pointermove',e=>{if(pointerHeld){e.preventDefault();pointerToPlayer(e);}});
+  const pointerUp=e=>{pointerHeld=false;keys.shoot=false;};
+  canvas.addEventListener('pointerup',pointerUp);canvas.addEventListener('pointercancel',pointerUp);
+  titleOverlay.addEventListener('pointerdown',e=>{e.preventDefault();keys.start=true;if(audioCtx.state==='suspended')audioCtx.resume();setTimeout(()=>keys.start=false,120);});
+  canvas.addEventListener('pointerdown',()=>{if(gameOver){keys.start=true;setTimeout(()=>keys.start=false,120);}});
+  window.__centipeds={get player(){return player},get inTitle(){return inTitle},get gameOver(){return gameOver},get bullets(){return bullets},keys};
+  loop();
+
+})();
+</script>
+<script id="mobile-fix-js">
+(function(){if(!("ontouchstart" in window))return;
+var bar=document.createElement("div");
+bar.style.cssText="position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;padding:10px;background:rgba(0,20,0,.85);z-index:99";
+function btn(label,code){var b=document.createElement("button");b.textContent=label;
+b.style.cssText="flex:1;max-width:110px;padding:16px 0;font-size:18px;font-weight:bold;background:#063;color:#aff;border:2px solid #0f0;border-radius:12px;touch-action:none";
+function dn(e){e.preventDefault();window.dispatchEvent(new KeyboardEvent("keydown",{code:code,key:code,bubbles:true}));}
+function up(e){e.preventDefault();window.dispatchEvent(new KeyboardEvent("keyup",{code:code,key:code,bubbles:true}));}
+b.addEventListener("touchstart",dn,{passive:false});b.addEventListener("touchend",up,{passive:false});
+b.addEventListener("mousedown",dn);b.addEventListener("mouseup",up);return b;}
+bar.appendChild(btn("\u25C0","ArrowLeft"));bar.appendChild(btn("FIRE","Space"));
+bar.appendChild(btn("START","Enter"));bar.appendChild(btn("\u25B6","ArrowRight"));
+document.body.appendChild(bar);})();
+</script><script>(function(){var b=document.createElement('button');b.textContent='\u21BA Reset';b.setAttribute('aria-label','Reset progress');b.style.cssText='position:fixed;left:8px;bottom:8px;z-index:999999;opacity:.4;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid #888;background:#222;color:#fff;cursor:pointer';b.onmouseenter=function(){b.style.opacity='1'};b.onmouseleave=function(){b.style.opacity='.4'};b.onclick=function(){if(confirm('Start over? Your saved progress for this game will be erased.')){['centipedeHighScore','ofsave_centipeds'].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});location.reload();}};(document.body||document.documentElement).appendChild(b);})();</script>
+</body>
+</html>

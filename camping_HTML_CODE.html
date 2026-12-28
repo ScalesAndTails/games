@@ -1,0 +1,1745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campfire Quest - Camp Hub</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #1f3b4d 0, #0b1720 45%, #02060a 100%);
+      color: #f5f5f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .forest {
+      position: relative;
+      width: 100%;
+      max-width: 1100px;
+      height: 650px;
+      border-radius: 20px;
+      overflow: hidden;
+      background: linear-gradient(#0b2614 0, #07140b 40%, #020509 100%);
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.7);
+      border: 2px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .trees {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(255,255,255,0.1) 0, transparent 40%),
+        radial-gradient(circle at 90% 15%, rgba(255,255,255,0.08) 0, transparent 45%);
+    }
+
+    .tree {
+      position: absolute;
+      bottom: 0;
+      width: 0;
+      height: 0;
+      border-left: 30px solid transparent;
+      border-right: 30px solid transparent;
+      border-bottom: 80px solid #0f3b1f;
+      opacity: 0.7;
+    }
+
+    .tree.small {
+      border-left-width: 20px;
+      border-right-width: 20px;
+      border-bottom-width: 55px;
+      opacity: 0.5;
+    }
+
+    .tree:nth-child(1) { left: 5%; }
+    .tree:nth-child(2) { left: 15%; }
+    .tree:nth-child(3) { left: 25%; }
+    .tree:nth-child(4) { left: 75%; }
+    .tree:nth-child(5) { left: 85%; }
+    .tree:nth-child(6) { left: 60%; }
+
+    .ground {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 180px;
+      background: radial-gradient(circle at top, #1b3a21 0, #07140b 60%, #020509 100%);
+    }
+
+    .camp-center {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -40%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      z-index: 3;
+    }
+
+    .fire-pit {
+      position: relative;
+      width: 140px;
+      height: 80px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 30%, #3b2415 0, #1b0f08 60%, #000 100%);
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.7);
+    }
+
+    .log {
+      position: absolute;
+      width: 80px;
+      height: 16px;
+      background: #4b2e1a;
+      border-radius: 8px;
+      box-shadow: inset 0 0 4px rgba(0,0,0,0.5);
+    }
+
+    .log::before {
+      content: "";
+      position: absolute;
+      inset: 3px;
+      border-radius: 8px;
+      border: 2px dashed rgba(0,0,0,0.4);
+    }
+
+    .log1 { top: 45px; left: 10px; transform: rotate(18deg); }
+    .log2 { top: 45px; right: 10px; transform: rotate(-18deg); }
+
+    .fire {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 60px;
+      height: 80px;
+      background:
+        radial-gradient(circle at 50% 10%, #fff7c2 0, #ffd86b 35%, transparent 60%),
+        radial-gradient(circle at 50% 40%, #ffb347 0, #ff6b3d 45%, transparent 70%),
+        radial-gradient(circle at 50% 80%, #ff3d2e 0, #b31212 40%, transparent 70%);
+      border-radius: 50% 50% 45% 55%;
+      animation: flicker 0.9s infinite alternate;
+      filter: drop-shadow(0 0 15px rgba(255, 180, 80, 0.9));
+    }
+
+    @keyframes flicker {
+      0% {
+        transform: translateX(-50%) scale(1);
+        filter: drop-shadow(0 0 12px rgba(255, 200, 120, 0.9));
+      }
+      100% {
+        transform: translateX(-50%) scale(1.08);
+        filter: drop-shadow(0 0 22px rgba(255, 220, 160, 1));
+      }
+    }
+
+    .camp-title {
+      margin-top: 5px;
+      font-size: 1.4rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-shadow: 0 0 8px rgba(0,0,0,0.8);
+    }
+
+    .hint {
+      font-size: 0.85rem;
+      opacity: 0.8;
+    }
+
+    .progress {
+      margin-top: 4px;
+      font-size: 0.8rem;
+      opacity: 0.85;
+    }
+
+    .cabins {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-around;
+      padding: 40px 60px 40px;
+      z-index: 2;
+    }
+
+    .cabin {
+      width: 150px;
+      height: 140px;
+      position: relative;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
+    }
+
+    .cabin.locked {
+      filter: grayscale(0.3);
+    }
+
+    .cabin.unlocked {
+      filter: drop-shadow(0 0 10px rgba(255, 235, 130, 0.8));
+    }
+
+    .cabin:hover {
+      transform: translateY(-6px) scale(1.02);
+    }
+
+    .cabin-body {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      height: 90px;
+      background: linear-gradient(#5b3a23, #3b2415);
+      border-radius: 6px;
+      box-shadow: 0 8px 15px rgba(0,0,0,0.6);
+      border: 2px solid rgba(0,0,0,0.5);
+    }
+
+    .cabin-roof {
+      position: absolute;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 120%;
+      height: 40px;
+      background: #2b1a10;
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
+      box-shadow: 0 6px 10px rgba(0,0,0,0.7);
+    }
+
+    .cabin-door {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 32px;
+      height: 55px;
+      background: #2b1a10;
+      border-radius: 4px 4px 0 0;
+      box-shadow: inset 0 0 4px rgba(0,0,0,0.7);
+    }
+
+    .cabin-window {
+      position: absolute;
+      bottom: 40px;
+      left: 18px;
+      width: 26px;
+      height: 26px;
+      background: radial-gradient(circle at 30% 30%, #fff9c4 0, #ffec85 40%, #cfa94a 100%);
+      border-radius: 4px;
+      box-shadow: 0 0 8px rgba(255, 230, 150, 0.8);
+    }
+
+    .cabin-label {
+      position: absolute;
+      bottom: -26px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.85rem;
+      text-align: center;
+      max-width: 140px;
+      text-shadow: 0 0 6px rgba(0,0,0,0.8);
+    }
+
+    .game-panel {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 320px;
+      max-height: 90%;
+      background: rgba(5, 10, 15, 0.96);
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: 0 0 25px rgba(0,0,0,0.9);
+      padding: 16px 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 5;
+    }
+
+    .game-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .game-title {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .close-btn {
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.3);
+      color: #f5f5f5;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .game-body {
+      font-size: 0.85rem;
+      line-height: 1.4;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, #18242f 0, #050a10 70%);
+      padding: 10px;
+    }
+
+    .game-area {
+      margin-top: 8px;
+      padding: 8px;
+      border-radius: 8px;
+      background: rgba(0,0,0,0.4);
+      min-height: 90px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .game-footer {
+      font-size: 0.8rem;
+      opacity: 0.85;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .unlock-link {
+      font-size: 0.8rem;
+      color: #a5ffb0;
+      text-decoration: none;
+      opacity: 0.3;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    .unlock-link.unlocked {
+      opacity: 1;
+      pointer-events: auto;
+      text-decoration: underline;
+    }
+
+    .status {
+      font-size: 0.8rem;
+      color: #ffd27f;
+    }
+
+    .btn {
+      background: linear-gradient(135deg, #ffb347, #ff6b3d);
+      border: none;
+      color: #1b0f08;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      font-weight: 600;
+      box-shadow: 0 0 10px rgba(0,0,0,0.6);
+    }
+
+    .btn.secondary {
+      background: rgba(255,255,255,0.08);
+      color: #f5f5f5;
+    }
+
+    .marshmallow-stick {
+      width: 140px;
+      height: 6px;
+      background: #5b3a23;
+      border-radius: 3px;
+      position: relative;
+      transform: rotate(-10deg);
+    }
+
+    .marshmallow {
+      position: absolute;
+      right: -10px;
+      top: -10px;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: #fff;
+      box-shadow: 0 0 6px rgba(255,255,255,0.8);
+    }
+
+    .marshmallow.level1 { background: #fff; }
+    .marshmallow.level2 { background: #ffe0b2; }
+    .marshmallow.level3 { background: #ffb74d; }
+    .marshmallow.level4 { background: #f57c00; }
+    .marshmallow.level5 { background: #3e2723; }
+
+    .lake {
+      width: 100%;
+      height: 80px;
+      border-radius: 40px;
+      background: radial-gradient(circle at top, #4fc3f7 0, #0288d1 50%, #01579b 100%);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .fish {
+      position: absolute;
+      width: 26px;
+      height: 14px;
+      background: #ffeb3b;
+      border-radius: 14px 10px 10px 14px;
+      box-shadow: 0 0 6px rgba(0,0,0,0.5);
+    }
+
+    .fish::after {
+      content: "";
+      position: absolute;
+      right: -8px;
+      top: 2px;
+      width: 0;
+      height: 0;
+      border-top: 5px solid transparent;
+      border-bottom: 5px solid transparent;
+      border-left: 8px solid #fbc02d;
+    }
+
+    .tent {
+      width: 80px;
+      height: 50px;
+      background: #ff7043;
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
+      box-shadow: 0 0 10px rgba(0,0,0,0.6);
+    }
+
+    .forest-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      width: 100%;
+    }
+
+    .tile {
+      height: 32px;
+      border-radius: 4px;
+      background: #1b3a21;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 1.1rem;
+    }
+
+    .tile.revealed {
+      background: #294f31;
+    }
+
+    .fire-bar-container {
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+    }
+
+    .fire-bar {
+      height: 100%;
+      width: 60%;
+      background: linear-gradient(90deg, #ffb347, #ff6b3d, #f44336);
+      transition: width 0.15s;
+    }
+
+    .log-btn {
+      margin-top: 6px;
+    }
+
+    @media (max-width: 900px) {
+      .forest {
+        height: 700px;
+      }
+      .cabins {
+        flex-wrap: wrap;
+        align-items: flex-end;
+        padding: 40px 20px 60px;
+        gap: 20px;
+      }
+      .game-panel {
+        width: 90%;
+        left: 50%;
+        transform: translateX(-50%);
+        right: auto;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .cabins {
+        justify-content: center;
+      }
+      .cabin {
+        width: 130px;
+      }
+    }
+
+    /* ===== PUZZLE ADDITIONS ===== */
+    .unlock-link { background: none; border: none; font-family: inherit; cursor: pointer; }
+
+    .puzzle-tray {
+      position: absolute; top: 12px; left: 12px; z-index: 4;
+      display: flex; align-items: center; gap: 4px; padding: 6px 12px;
+      background: rgba(5, 10, 15, 0.85); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 999px; cursor: pointer; transition: transform 0.2s, border-color 0.2s;
+    }
+    .puzzle-tray:hover { transform: translateY(-2px); border-color: rgba(255,210,127,0.6); }
+    .tray-label { font-size: 0.75rem; opacity: 0.85; margin-right: 6px; }
+    .tray-piece { width: 24px; height: 24px; }
+    .tray-piece path { fill: rgba(255,255,255,0.05); stroke: rgba(255,255,255,0.3); stroke-width: 4; stroke-linejoin: round; }
+    .tray-piece.found path { fill: var(--c); stroke: #fff; }
+    .tray-piece.found { filter: drop-shadow(0 0 5px var(--c)); }
+
+    .reward {
+      position: absolute; inset: 0; z-index: 10; border-radius: 14px;
+      background: #050a0f;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 6px; text-align: center; padding: 14px;
+      animation: rwFade 0.3s ease both;
+    }
+    .reward svg {
+      width: 96px; height: 96px;
+      filter: drop-shadow(0 0 14px var(--c));
+      animation: pieceIn 1s cubic-bezier(.2,1.4,.4,1) both, pieceFloat 2.5s ease-in-out 1s infinite;
+    }
+    .reward-title { font-size: 1.05rem; font-weight: 700; color: #ffd27f; }
+    .reward-sub { font-size: 0.8rem; opacity: 0.8; }
+    .reward-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 6px; }
+    @keyframes rwFade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes pieceIn { 0% { transform: scale(0) rotate(-200deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+    @keyframes pieceFloat { 50% { transform: translateY(-6px) rotate(4deg); } }
+
+    .puzzle-overlay {
+      position: fixed; inset: 0; z-index: 100; display: none;
+      background: radial-gradient(circle at 50% 30%, #1b3550 0, #0b1720 50%, #02060a 100%);
+    }
+    .puzzle-overlay.open { display: block; }
+    #puzzleStage { position: absolute; inset: 0; cursor: grab; }
+    #puzzleStage.grabbing { cursor: grabbing; }
+    #puzzleStage canvas { display: block; width: 100%; height: 100%; }
+    .puzzle-top {
+      position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 14px 18px; pointer-events: none;
+    }
+    .puzzle-top > * { pointer-events: auto; }
+    .puzzle-title { font-size: 1.1rem; letter-spacing: 0.08em; text-transform: uppercase; text-shadow: 0 0 8px rgba(0,0,0,0.8); }
+    .puzzle-actions { display: flex; gap: 6px; }
+    .puzzle-bottom {
+      position: absolute; bottom: 18px; left: 0; right: 0; z-index: 2;
+      text-align: center; pointer-events: none; padding: 0 12px;
+    }
+    .puzzle-banner {
+      font-size: 1.5rem; font-weight: 700; color: #ffd27f; letter-spacing: 0.06em;
+      text-shadow: 0 0 14px rgba(255,180,80,0.8);
+      opacity: 0; transform: translateY(10px); transition: opacity 0.8s, transform 0.8s;
+    }
+    .puzzle-banner.show { opacity: 1; transform: none; }
+    .puzzle-caption { font-size: 0.85rem; opacity: 0.8; margin-top: 4px; text-shadow: 0 0 6px #000; }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style id="mobile-fix">@media (max-width:700px){body{align-items:flex-start}.forest{height:auto;min-height:100dvh;border-radius:0}.camp-center{top:26%}.cabins{padding:300px 10px 24px;gap:12px;align-content:flex-end}.cabin{width:31%;min-width:104px;height:126px}.game-panel{width:94%;left:3%;right:auto;transform:none;max-height:86dvh;overflow:auto}}</style><style id="onlyfarms-hlock">html,body{overflow-x:clip!important;overscroll-behavior-x:none!important;max-width:100%!important}body{margin-left:auto!important;margin-right:auto!important;touch-action:pan-y pinch-zoom}</style><style id="vscroll-fix">
+/* Phone: menus/panels scroll vertically instead of cutting off. Horizontal lock preserved. */
+@media (max-width:700px){
+ [id*="menu" i],[class*="menu" i],[id*="panel" i],[class*="panel" i],
+ [id*="modal" i],[class*="modal" i],[id*="overlay" i],[class*="overlay" i],
+ [id*="dialog" i],[class*="dialog" i],[id*="popup" i],[class*="popup" i],
+ [id*="screen" i],[class*="screen" i],[id*="intro" i],[class*="intro" i],
+ [id*="shop" i],[class*="shop" i],[id*="inventory" i],[class*="inventory" i],
+ [id*="settings" i],[class*="settings" i],[id*="options" i],[class*="options" i],
+ [id*="pause" i],[class*="pause" i],[id*="window" i],[class*="window" i],
+ #card,#custom,#title{
+  max-height:calc(100dvh - 10px)!important;overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:thin}
+ [id*="menu" i],[class*="menu" i],[id*="panel" i],[class*="panel" i],
+ [id*="modal" i],[class*="modal" i],[id*="overlay" i],[class*="overlay" i],
+ [id*="dialog" i],[class*="dialog" i],[id*="popup" i],[class*="popup" i],
+ #card,#custom,#title{touch-action:pan-y}
+}
+</style>
+<style id="camping-optimize">
+/* Compact top header beside puzzle tray; cabin names as plaques right of doors. */
+.camp-center{top:8px;left:262px;transform:none;flex-direction:row;align-items:center;gap:2px;z-index:4;max-width:calc(100% - 274px);pointer-events:none}
+.camp-center .fire-pit{flex:0 0 auto;transform:scale(.46);transform-origin:left center;margin-right:-72px}
+.camp-words{text-align:left;min-width:0}
+.camp-title{margin:0;font-size:1.02rem;line-height:1.1;white-space:nowrap}
+.hint{font-size:.72rem;line-height:1.25;opacity:.88}
+.progress{margin-top:2px;font-size:.72rem;line-height:1.25;opacity:.9}
+.cabins{padding-bottom:24px}
+.cabin-label{bottom:12px;left:58%;transform:none;width:41%;max-width:none;max-height:76px;overflow:hidden;overflow-wrap:anywhere;padding:5px 3px;background:linear-gradient(#8a5a33,#6b421f);border:1px solid rgba(255,220,160,.55);border-radius:4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.35),0 2px 5px rgba(0,0,0,.55);color:#fff3d6;font-size:.6rem;font-weight:700;line-height:1.15;text-shadow:0 1px 2px #000;z-index:2}
+@media (max-width:700px){
+ .puzzle-tray{top:8px;left:8px;padding:5px 8px;gap:2px}
+ .tray-label{font-size:.65rem;margin-right:2px}
+ .tray-piece{width:17px;height:17px}
+ .camp-center{top:4px;left:176px;max-width:calc(100% - 182px)}
+ .camp-center .fire-pit{transform:scale(.34);margin-right:-88px}
+ .camp-title{font-size:.84rem}
+ .hint{font-size:.62rem}
+ .progress{font-size:.62rem}
+ .cabins{padding:150px 10px 20px}
+ .cabin-label{bottom:10px;font-size:.54rem;padding:4px 3px;max-height:66px}
+}
+</style>
+<style id="camping-mobile-clutter">
+@media (max-width:700px){
+ .puzzle-tray{top:8px;left:8px;right:8px;justify-content:center;padding:5px 8px}
+ .camp-center{top:46px;left:8px;right:8px;max-width:none;width:auto;height:66px;padding:4px 10px 4px 4px;background:rgba(5,10,15,.55);border:1px solid rgba(255,255,255,.10);border-radius:14px;overflow:hidden}
+ .camp-center .fire-pit{transform:scale(.42);transform-origin:left center;margin-right:-80px}
+ .camp-words{flex:1 1 auto;min-width:0}
+ .camp-title{font-size:.95rem;letter-spacing:.04em;white-space:normal}
+ .hint{font-size:.68rem;line-height:1.2}
+ .progress{font-size:.68rem;line-height:1.2}
+ .cabins{padding:124px 8px 18px;gap:14px 10px;align-content:flex-start}
+ .cabin{width:47%;min-width:0;height:148px}
+ .cabin-body{height:104px}
+ .cabin-roof{bottom:94px;height:44px}
+ .cabin-door{left:38%;width:30px;height:62px}
+ .cabin-window{left:12px;bottom:48px}
+ .cabin-label{left:52%;width:47%;bottom:8px;font-size:.62rem;line-height:1.18;padding:5px 2px;max-height:82px;overflow-wrap:normal;word-break:normal;hyphens:none}
+}
+</style>
+<style id="camping-mobile-scroll">
+/* Phone: cabin area scrolls vertically so the bottom cabin is reachable. */
+@media (max-width:700px){
+ html,body{height:100%}
+ body{align-items:stretch}
+ .forest{height:100dvh;min-height:0}
+ .cabins{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+}
+</style>
+</head>
+<body>
+  <div class="forest">
+    <div class="trees">
+      <div class="tree"></div>
+      <div class="tree small"></div>
+      <div class="tree"></div>
+      <div class="tree small"></div>
+      <div class="tree"></div>
+      <div class="tree small"></div>
+    </div>
+
+    <div class="ground"></div>
+
+    <div class="puzzle-tray" id="puzzleTray" title="Open the camp site puzzle">
+      <span class="tray-label">🧩 Puzzle</span>
+      <span id="trayPieces" style="display:flex;gap:4px;"></span>
+    </div>
+
+    <div class="camp-center">
+      <div class="fire-pit">
+        <div class="log log1"></div>
+        <div class="log log2"></div>
+        <div class="fire" id="mainFire"></div>
+      </div>
+      <div class="camp-words">
+        <div class="camp-title">Campfire Quest</div>
+        <div class="hint">Click a cabin to play a mini game and win a puzzle piece.</div>
+        <div class="progress" id="progressText">Progress: 0 / 5 puzzle pieces found</div>
+      </div>
+    </div>
+
+    <div class="cabins">
+      <div class="cabin locked" data-game="marshmallow">
+        <div class="cabin-roof"></div>
+        <div class="cabin-body">
+          <div class="cabin-window"></div>
+          <div class="cabin-door"></div>
+        </div>
+        <div class="cabin-label">Marshmallow Roasting</div>
+      </div>
+
+      <div class="cabin locked" data-game="fishing">
+        <div class="cabin-roof"></div>
+        <div class="cabin-body">
+          <div class="cabin-window"></div>
+          <div class="cabin-door"></div>
+        </div>
+        <div class="cabin-label">Fishing at the Lake</div>
+      </div>
+
+      <div class="cabin locked" data-game="tent">
+        <div class="cabin-roof"></div>
+        <div class="cabin-body">
+          <div class="cabin-window"></div>
+          <div class="cabin-door"></div>
+        </div>
+        <div class="cabin-label">Pitch the Tent</div>
+      </div>
+
+      <div class="cabin locked" data-game="animals">
+        <div class="cabin-roof"></div>
+        <div class="cabin-body">
+          <div class="cabin-window"></div>
+          <div class="cabin-door"></div>
+        </div>
+        <div class="cabin-label">Forest Animal Exploration</div>
+      </div>
+
+      <div class="cabin locked" data-game="fire">
+        <div class="cabin-roof"></div>
+        <div class="cabin-body">
+          <div class="cabin-window"></div>
+          <div class="cabin-door"></div>
+        </div>
+        <div class="cabin-label">Keep the Fire Going</div>
+      </div>
+    </div>
+
+    <div class="game-panel" id="gamePanel" style="display:none;">
+      <div class="game-header">
+        <div class="game-title" id="gameTitle">Game</div>
+        <button class="close-btn" id="closePanel">Close</button>
+      </div>
+      <div class="game-body">
+        <div id="gameInstructions"></div>
+        <div class="game-area" id="gameArea"></div>
+      </div>
+      <div class="game-footer">
+        <div class="status" id="gameStatus">Good luck!</div>
+        <button type="button" class="unlock-link" id="unlockLink">🧩 View puzzle</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="puzzle-overlay" id="puzzleOverlay">
+    <div id="puzzleStage"></div>
+    <div class="puzzle-top">
+      <div class="puzzle-title">🏕️ The Camp Site Puzzle</div>
+      <div class="puzzle-actions">
+        <button class="btn secondary" id="puzzleReplay" style="display:none;">Replay build</button>
+        <button class="btn secondary" id="puzzleReset">Reset</button>
+        <button class="btn" id="puzzleClose">Close</button>
+      </div>
+    </div>
+    <div class="puzzle-bottom">
+      <div class="puzzle-banner" id="puzzleBanner">Camp site complete! 🔥</div>
+      <div class="puzzle-caption" id="puzzleCaption"></div>
+    </div>
+  </div>
+
+  <script>
+    const cabins = document.querySelectorAll('.cabin');
+    const panel = document.getElementById('gamePanel');
+    const gameTitle = document.getElementById('gameTitle');
+    const gameInstructions = document.getElementById('gameInstructions');
+    const gameArea = document.getElementById('gameArea');
+    const gameStatus = document.getElementById('gameStatus');
+    const unlockLink = document.getElementById('unlockLink');
+    const closePanel = document.getElementById('closePanel');
+    const mainFire = document.getElementById('mainFire');
+    const progressText = document.getElementById('progressText');
+
+    const STORAGE_KEY = 'campfireQuestProgress';
+
+    const gameConfigs = {
+      marshmallow: {
+        title: 'Marshmallow Roasting',
+        instructions: 'Click "Start Roast" and then click again to stop when the marshmallow looks perfectly golden. Too pale or too burnt and you lose!'
+      },
+      fishing: {
+        title: 'Fishing at the Lake',
+        instructions: 'Click "Cast Line". When you see a fish appear in the lake, click it quickly to catch it!'
+      },
+      tent: {
+        title: 'Pitch the Tent',
+        instructions: 'Click the steps in the correct order: Lay Groundsheet → Raise Poles → Stake Corners. Get the sequence right to pitch the tent.'
+      },
+      animals: {
+        title: 'Forest Animal Exploration',
+        instructions: 'Click tiles to reveal what is hiding. Find 3 animals before you reveal 3 empty tiles.'
+      },
+      fire: {
+        title: 'Keep the Fire Going',
+        instructions: 'The fire bar will slowly drop. Click "Add Log" to refill it. Keep it above 30% for 10 seconds.'
+      }
+    };
+
+    let progress = loadProgress();
+    let currentGame = null;
+    let marshmallowInterval = null;
+    let marshmallowLevel = 1;
+    let fishingTimeout = null;
+    let fireInterval = null;
+    let fireLevel = 60;
+    let fireTimer = null;
+    let fireTimeAboveThreshold = 0;
+    let gameWon = false;
+
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return {};
+        return JSON.parse(raw);
+      } catch {
+        return {};
+      }
+    }
+
+    function saveProgress() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (e) {}
+    }
+
+    function updateProgressUI() {
+      let unlockedCount = Object.values(progress).filter(Boolean).length;
+      progressText.textContent = `Progress: ${unlockedCount} / 5 puzzle pieces found`;
+      if (typeof updateTray === 'function') updateTray();
+
+      cabins.forEach(cabin => {
+        const key = cabin.getAttribute('data-game');
+        if (progress[key]) {
+          cabin.classList.remove('locked');
+          cabin.classList.add('unlocked');
+        } else {
+          cabin.classList.add('locked');
+          cabin.classList.remove('unlocked');
+        }
+      });
+
+      if (unlockedCount === 5) {
+        mainFire.style.animationDuration = '0.6s';
+      } else {
+        mainFire.style.animationDuration = '0.9s';
+      }
+    }
+
+    function resetGameState() {
+      clearInterval(marshmallowInterval);
+      clearTimeout(fishingTimeout);
+      clearInterval(fireInterval);
+      clearInterval(fireTimer);
+      marshmallowInterval = null;
+      fishingTimeout = null;
+      fireInterval = null;
+      fireTimer = null;
+      marshmallowLevel = 1;
+      fireLevel = 60;
+      fireTimeAboveThreshold = 0;
+    }
+
+    function openGame(gameKey) {
+      resetGameState();
+      currentGame = gameKey;
+      const config = gameConfigs[gameKey];
+
+      gameTitle.textContent = config.title;
+      gameInstructions.textContent = config.instructions;
+      gameArea.innerHTML = '';
+      gameStatus.textContent = 'Good luck!';
+      unlockLink.classList.remove('unlocked');
+      gameWon = false;
+      removeReward();
+
+      if (progress[gameKey]) {
+        unlockLink.classList.add('unlocked');
+        gameStatus.textContent = 'You already have this puzzle piece!';
+      }
+
+      switch (gameKey) {
+        case 'marshmallow':
+          setupMarshmallowGame();
+          break;
+        case 'fishing':
+          setupFishingGame();
+          break;
+        case 'tent':
+          setupTentGame();
+          break;
+        case 'animals':
+          setupAnimalsGame();
+          break;
+        case 'fire':
+          setupFireGame();
+          break;
+      }
+
+      panel.style.display = 'flex';
+    }
+
+    function winGame() {
+      if (!currentGame) return;
+      if (gameWon) return;
+      gameWon = true;
+      const key = currentGame;
+      const isNew = !progress[key];
+      progress[key] = true;
+      if (isNew) unseen.add(key);
+      saveProgress();
+      updateProgressUI();
+
+      unlockLink.classList.add('unlocked');
+      gameStatus.textContent = isNew ? 'You earned a puzzle piece! 🧩' : 'Nice! You already had this piece.';
+      setTimeout(() => { if (currentGame === key && panel.style.display !== 'none') showReward(key, isNew); }, 500);
+
+      mainFire.style.animationDuration = '0.7s';
+      setTimeout(() => {
+        updateProgressUI();
+      }, 1500);
+    }
+
+    function loseGame(message) {
+      gameStatus.textContent = message || 'Close call! Try again.';
+    }
+
+    function setupMarshmallowGame() {
+      const stick = document.createElement('div');
+      stick.className = 'marshmallow-stick';
+
+      const marshmallow = document.createElement('div');
+      marshmallow.className = 'marshmallow level1';
+      stick.appendChild(marshmallow);
+
+      const controls = document.createElement('div');
+      controls.style.marginTop = '8px';
+      const btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.textContent = 'Start Roast';
+      controls.appendChild(btn);
+
+      gameArea.style.flexDirection = 'column';
+      gameArea.appendChild(stick);
+      gameArea.appendChild(controls);
+
+      let roasting = false;
+
+      btn.addEventListener('click', () => {
+        if (!roasting) {
+          roasting = true;
+          btn.textContent = 'Stop!';
+          gameStatus.textContent = 'Roasting... aim for golden brown.';
+          marshmallowLevel = 1;
+          marshmallow.className = 'marshmallow level1';
+
+          marshmallowInterval = setInterval(() => {
+            marshmallowLevel++;
+            if (marshmallowLevel > 5) marshmallowLevel = 5;
+            marshmallow.className = 'marshmallow level' + marshmallowLevel;
+          }, 600);
+        } else {
+          roasting = false;
+          clearInterval(marshmallowInterval);
+          btn.textContent = 'Roast Again';
+
+          if (marshmallowLevel === 3 || marshmallowLevel === 4) {
+            winGame();
+          } else if (marshmallowLevel <= 2) {
+            loseGame('Too pale! Needs more time.');
+          } else {
+            loseGame('Oops, burnt! Try again.');
+          }
+        }
+      });
+    }
+
+    function setupFishingGame() {
+      const lake = document.createElement('div');
+      lake.className = 'lake';
+
+      const btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.textContent = 'Cast Line';
+      btn.style.marginTop = '8px';
+
+      gameArea.style.flexDirection = 'column';
+      gameArea.appendChild(lake);
+      gameArea.appendChild(btn);
+
+      btn.addEventListener('click', () => {
+        lake.innerHTML = '';
+        gameStatus.textContent = 'Waiting for a bite...';
+        const delay = 800 + Math.random() * 2500;
+
+        clearTimeout(fishingTimeout);
+        fishingTimeout = setTimeout(() => {
+          const fish = document.createElement('div');
+          fish.className = 'fish';
+          fish.style.top = (20 + Math.random() * 40) + 'px';
+          fish.style.left = (10 + Math.random() * 60) + '%';
+          lake.appendChild(fish);
+          gameStatus.textContent = 'Fish! Click it quickly!';
+
+          const missTimeout = setTimeout(() => {
+            if (lake.contains(fish)) {
+              lake.removeChild(fish);
+              loseGame('The fish got away. Try again.');
+            }
+          }, 1200);
+
+          fish.addEventListener('click', () => {
+            clearTimeout(missTimeout);
+            if (lake.contains(fish)) lake.removeChild(fish);
+            winGame();
+          }, { once: true });
+        }, delay);
+      });
+    }
+
+    function setupTentGame() {
+      const tent = document.createElement('div');
+      tent.className = 'tent';
+
+      const steps = ['Lay Groundsheet', 'Raise Poles', 'Stake Corners'];
+      const correctOrder = steps.slice();
+      let currentIndex = 0;
+
+      const buttonsContainer = document.createElement('div');
+      buttonsContainer.style.display = 'flex';
+      buttonsContainer.style.flexWrap = 'wrap';
+      buttonsContainer.style.gap = '6px';
+      buttonsContainer.style.marginTop = '8px';
+
+      steps.forEach(step => {
+        const b = document.createElement('button');
+        b.className = 'btn secondary';
+        b.textContent = step;
+        b.addEventListener('click', () => {
+          if (step === correctOrder[currentIndex]) {
+            currentIndex++;
+            b.disabled = true;
+            b.style.opacity = '0.5';
+            gameStatus.textContent = 'Good! Keep going...';
+            if (currentIndex === correctOrder.length) {
+              winGame();
+            }
+          } else {
+            currentIndex = 0;
+            Array.from(buttonsContainer.children).forEach(child => {
+              child.disabled = false;
+              child.style.opacity = '1';
+            });
+            loseGame('Wrong step! Start over from the beginning.');
+          }
+        });
+        buttonsContainer.appendChild(b);
+      });
+
+      gameArea.style.flexDirection = 'column';
+      gameArea.appendChild(tent);
+      gameArea.appendChild(buttonsContainer);
+    }
+
+    function setupAnimalsGame() {
+      const grid = document.createElement('div');
+      grid.className = 'forest-grid';
+
+      const animals = ['🦊', '🦌', '🦉', '🐻', '🐿️', '🦔'];
+      const animalPositions = new Set();
+      while (animalPositions.size < 6) {
+        animalPositions.add(Math.floor(Math.random() * 12));
+      }
+
+      let animalsFound = 0;
+      let emptyRevealed = 0;
+
+      for (let i = 0; i < 12; i++) {
+        const tile = document.createElement('div');
+        tile.className = 'tile';
+        tile.textContent = '🌲';
+        const hasAnimal = animalPositions.has(i);
+        tile.dataset.animal = hasAnimal ? animals[Math.floor(Math.random() * animals.length)] : '';
+
+        tile.addEventListener('click', () => {
+          if (tile.classList.contains('revealed')) return;
+          tile.classList.add('revealed');
+          if (tile.dataset.animal) {
+            tile.textContent = tile.dataset.animal;
+            animalsFound++;
+            gameStatus.textContent = `You found ${animalsFound}/3 animals.`;
+            if (animalsFound >= 3) {
+              winGame();
+            }
+          } else {
+            tile.textContent = '🍂';
+            emptyRevealed++;
+            if (emptyRevealed >= 3 && animalsFound < 3) {
+              loseGame('Too many empty spots. Try again.');
+            } else {
+              gameStatus.textContent = 'Keep searching...';
+            }
+          }
+        });
+
+        grid.appendChild(tile);
+      }
+
+      gameArea.style.flexDirection = 'column';
+      gameArea.appendChild(grid);
+    }
+
+    function setupFireGame() {
+      const container = document.createElement('div');
+      container.style.width = '100%';
+
+      const barContainer = document.createElement('div');
+      barContainer.className = 'fire-bar-container';
+
+      const bar = document.createElement('div');
+      bar.className = 'fire-bar';
+      barContainer.appendChild(bar);
+
+      const btn = document.createElement('button');
+      btn.className = 'btn log-btn';
+      btn.textContent = 'Add Log';
+
+      container.appendChild(barContainer);
+      container.appendChild(btn);
+
+      gameArea.style.flexDirection = 'column';
+      gameArea.appendChild(container);
+
+      fireLevel = 60;
+      bar.style.width = fireLevel + '%';
+      gameStatus.textContent = 'Keep the bar above 30% for 10 seconds.';
+
+      fireInterval = setInterval(() => {
+        fireLevel -= 3;
+        if (fireLevel < 0) fireLevel = 0;
+        bar.style.width = fireLevel + '%';
+        if (fireLevel <= 0) {
+          loseGame('The fire went out. Try again.');
+          clearInterval(fireInterval);
+          clearInterval(fireTimer);
+        }
+      }, 600);
+
+      fireTimeAboveThreshold = 0;
+      fireTimer = setInterval(() => {
+        if (fireLevel >= 30) {
+          fireTimeAboveThreshold += 1;
+          if (fireTimeAboveThreshold >= 10) {
+            winGame();
+            clearInterval(fireInterval);
+            clearInterval(fireTimer);
+          }
+        } else {
+          fireTimeAboveThreshold = 0;
+        }
+      }, 1000);
+
+      btn.addEventListener('click', () => {
+        fireLevel += 12;
+        if (fireLevel > 100) fireLevel = 100;
+        bar.style.width = fireLevel + '%';
+      });
+    }
+
+    cabins.forEach(cabin => {
+      cabin.addEventListener('click', () => {
+        const gameKey = cabin.getAttribute('data-game');
+        openGame(gameKey);
+      });
+    });
+
+    closePanel.addEventListener('click', () => {
+      panel.style.display = 'none';
+      removeReward();
+      resetGameState();
+    });
+
+    unlockLink.addEventListener('click', () => {
+      if (unlockLink.classList.contains('unlocked')) openPuzzle();
+    });
+
+
+/* ===== PURE THREE.JS HELPERS (no DOM) ===== */
+const T = 0.5; // board thickness
+const PIECE_PATH = 'M20 20 H40 C40 8 60 8 60 20 H80 V40 C92 40 92 60 80 60 V80 H60 C60 68 40 68 40 80 H20 V60 C32 60 32 40 20 40 Z';
+const PUZZLE = {
+  tent:        { label: 'Tent',         color: '#ff8a65', verts: [[-6,-4],[-2,-4],[-2,0],[-6,0]] },
+  fire:        { label: 'Campfire',     color: '#ffb74d', verts: [[-2,-4],[2,-4],[2,0],[0,0],[-2,0]] },
+  marshmallow: { label: 'Marshmallows', color: '#f1e6d2', verts: [[2,-4],[6,-4],[6,0],[2,0]] },
+  fishing:     { label: 'Lake',         color: '#4fc3f7', verts: [[-6,0],[-2,0],[0,0],[0,4],[-6,4]] },
+  animals:     { label: 'Forest',       color: '#81c784', verts: [[0,0],[2,0],[6,0],[6,4],[0,4]] }
+};
+const PIECE_ORDER = ['tent', 'fire', 'marshmallow', 'fishing', 'animals'];
+
+function mulberry(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ---- jigsaw outline ---- */
+function isBorder(a, b) {
+  return (a[0] === b[0] && Math.abs(a[0]) === 6) || (a[1] === b[1] && Math.abs(a[1]) === 4);
+}
+function edgeSign(P, Q) {
+  const canon = (P[0] < Q[0]) || (P[0] === Q[0] && P[1] < Q[1]);
+  const a = canon ? P : Q, b = canon ? Q : P;
+  const h = Math.abs(a[0] * 13 + a[1] * 7 + b[0] * 5 + b[1] * 3);
+  const s = (h % 2) ? 1 : -1;
+  return canon ? s : -s; // neighbours get opposite signs -> tab fits hole
+}
+function addEdge(shape, P, Q) {
+  if (isBorder(P, Q)) { shape.lineTo(Q[0], Q[1]); return; }
+  const dx = Q[0] - P[0], dy = Q[1] - P[1], L = Math.hypot(dx, dy);
+  const ux = dx / L, uy = dy / L, nx = uy, ny = -ux;
+  const s = edgeSign(P, Q), U = Math.min(L, 4), o = (L - U) / 2, H = 0.2;
+  const pt = (t, h) => [P[0] + ux * (o + U * t) + nx * U * h * s, P[1] + uy * (o + U * t) + ny * U * h * s];
+  shape.lineTo(...pt(0.4, 0));
+  shape.bezierCurveTo(...pt(0.4, 0.4 * H), ...pt(0.33, 0.5 * H), ...pt(0.33, 0.8 * H));
+  shape.bezierCurveTo(...pt(0.33, 1.15 * H), ...pt(0.67, 1.15 * H), ...pt(0.67, 0.8 * H));
+  shape.bezierCurveTo(...pt(0.67, 0.5 * H), ...pt(0.6, 0.4 * H), ...pt(0.6, 0));
+  shape.lineTo(Q[0], Q[1]);
+}
+function jigsawShape(verts) {
+  const shape = new THREE.Shape();
+  shape.moveTo(verts[0][0], verts[0][1]);
+  for (let i = 0; i < verts.length; i++) addEdge(shape, verts[i], verts[(i + 1) % verts.length]);
+  return shape;
+}
+
+/* ---- tiny scene helpers ---- */
+const _gc = {}, _mc = {};
+const G = (k, f) => _gc[k] || (_gc[k] = f());
+const mat = (c, o) => {
+  const k = c + JSON.stringify(o || {});
+  return _mc[k] || (_mc[k] = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85 }, o || {})));
+};
+const bx = (w, h, d) => G('b' + w + '_' + h + '_' + d, () => new THREE.BoxGeometry(w, h, d));
+const cyl = (r1, r2, h, s) => G('c' + r1 + '_' + r2 + '_' + h + '_' + (s || 8), () => new THREE.CylinderGeometry(r1, r2, h, s || 8));
+const sph = (r) => G('s' + r, () => new THREE.SphereGeometry(r, 14, 10));
+const cone = (r, h, s) => G('n' + r + '_' + h + '_' + (s || 8), () => new THREE.ConeGeometry(r, h, s || 8));
+function add(parent, geo, m, x, y, z) {
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+
+function pine(g, x, z, s) {
+  const t = new THREE.Group(); t.position.set(x, T, z); t.scale.setScalar(s || 1);
+  add(t, cyl(0.12, 0.17, 0.5, 6), mat(0x5b3a23), 0, 0.25, 0);
+  const cols = [0x1d5a30, 0x23693a, 0x2b7a44];
+  [[0.95, 1.0, 0.9], [0.75, 0.95, 1.45], [0.52, 0.9, 1.95]].forEach((c, i) =>
+    add(t, cone(c[0], c[1], 8), mat(cols[i]), 0, c[2], 0));
+  g.add(t); return t;
+}
+
+function person(g, x, z, ry, col) {
+  const p = new THREE.Group(); p.position.set(x, T, z); p.rotation.y = ry;
+  add(p, bx(0.12, 0.4, 0.14), mat(0x2b3a55), -0.07, 0.2, 0);
+  add(p, bx(0.12, 0.4, 0.14), mat(0x2b3a55), 0.07, 0.2, 0);
+  add(p, bx(0.34, 0.42, 0.2), mat(col), 0, 0.61, 0);
+  add(p, sph(0.13), mat(0xf0c8a0), 0, 0.97, 0);
+  add(p, cyl(0.17, 0.17, 0.05, 10), mat(0xc9a227), 0, 1.07, 0);
+  add(p, cyl(0.1, 0.12, 0.1, 10), mat(0xc9a227), 0, 1.12, 0);
+  g.add(p); return p;
+}
+
+function deer(g, x, z, ry, s) {
+  const d = new THREE.Group(); d.position.set(x, T, z); d.rotation.y = ry; d.scale.setScalar(s || 1);
+  const br = mat(0x9a6b3c), dk = mat(0x5a3a20), wh = mat(0xe8dcc0);
+  add(d, bx(1.0, 0.45, 0.4), br, 0, 0.85, 0);
+  [[0.4, 0.14], [0.4, -0.14], [-0.4, 0.14], [-0.4, -0.14]].forEach(l => add(d, cyl(0.045, 0.06, 0.65, 6), dk, l[0], 0.325, l[1]));
+  const neck = add(d, bx(0.2, 0.55, 0.2), br, 0.55, 1.17, 0); neck.rotation.z = -0.45;
+  add(d, bx(0.36, 0.2, 0.2), br, 0.82, 1.45, 0);
+  add(d, bx(0.1, 0.1, 0.12), dk, 1.02, 1.42, 0);
+  add(d, bx(0.06, 0.14, 0.08), br, 0.72, 1.6, 0.1);
+  add(d, bx(0.06, 0.14, 0.08), br, 0.72, 1.6, -0.1);
+  add(d, bx(0.08, 0.1, 0.1), wh, -0.54, 0.95, 0);
+  [0.07, -0.07].forEach(zz => {
+    const a = add(d, cyl(0.015, 0.02, 0.4, 5), wh, 0.72, 1.82, zz * 1.4); a.rotation.z = 0.25;
+    const b = add(d, cyl(0.012, 0.015, 0.22, 5), wh, 0.8, 1.98, zz * 2.2); b.rotation.z = -0.5;
+  });
+  g.add(d); return d;
+}
+
+function fox(g, x, z, ry) {
+  const f = new THREE.Group(); f.position.set(x, T, z); f.rotation.y = ry;
+  const or = mat(0xe2761b), dk = mat(0x2a1a10), wh = mat(0xf5ecdc);
+  add(f, bx(0.55, 0.25, 0.22), or, 0, 0.38, 0);
+  add(f, bx(0.22, 0.2, 0.2), or, 0.36, 0.5, 0);
+  add(f, bx(0.1, 0.08, 0.1), wh, 0.5, 0.46, 0);
+  add(f, cone(0.05, 0.12, 4), or, 0.34, 0.68, 0.07);
+  add(f, cone(0.05, 0.12, 4), or, 0.34, 0.68, -0.07);
+  [[0.2, 0.08], [0.2, -0.08], [-0.2, 0.08], [-0.2, -0.08]].forEach(l => add(f, cyl(0.025, 0.03, 0.26, 5), dk, l[0], 0.13, l[1]));
+  const tail = add(f, sph(0.14), or, -0.42, 0.42, 0); tail.scale.set(1.8, 0.7, 0.7); tail.rotation.z = 0.4;
+  const tip = add(f, sph(0.08), wh, -0.66, 0.5, 0); tip.scale.set(1.2, 0.8, 0.8);
+  g.add(f); return f;
+}
+
+function owl(g, x, z) {
+  const o = new THREE.Group(); o.position.set(x, T, z);
+  add(o, cyl(0.28, 0.34, 1.1, 8), mat(0x6b4a2b), 0, 0.55, 0);
+  add(o, cyl(0.2, 0.2, 0.03, 8), mat(0xb08a5a), 0, 1.11, 0);
+  const body = add(o, sph(0.22), mat(0x8a6a44), 0, 1.4, 0); body.scale.set(1, 1.35, 1);
+  add(o, sph(0.18), mat(0x8a6a44), 0, 1.78, 0);
+  [0.08, -0.08].forEach(zz => {
+    add(o, sph(0.065), mat(0xffe27a, { emissive: 0x665500 }), 0.14, 1.8, zz);
+    add(o, sph(0.03), mat(0x111111), 0.19, 1.8, zz);
+    add(o, cone(0.04, 0.12, 4), mat(0x6b4a2b), 0, 1.98, zz * 1.6);
+  });
+  const beak = add(o, cone(0.04, 0.09, 4), mat(0xe69a2e), 0.2, 1.74, 0); beak.rotation.z = -Math.PI / 2;
+  g.add(o); return o;
+}
+
+function rabbit(g, x, z, ry) {
+  const r = new THREE.Group(); r.position.set(x, T, z); r.rotation.y = ry;
+  const gr = mat(0xb9b3a8);
+  const b = add(r, sph(0.18), gr, 0, 0.2, 0); b.scale.set(1.3, 1, 0.9);
+  add(r, sph(0.11), gr, 0.2, 0.3, 0);
+  add(r, bx(0.04, 0.2, 0.05), gr, 0.18, 0.5, 0.04);
+  add(r, bx(0.04, 0.2, 0.05), gr, 0.18, 0.5, -0.04);
+  add(r, sph(0.07), mat(0xffffff), -0.24, 0.22, 0);
+  g.add(r); return r;
+}
+
+/* ---- campfire (returns animated parts) ---- */
+function campfire(g, x, z) {
+  const f = new THREE.Group(); f.position.set(x, T, z);
+  add(f, cyl(0.8, 0.8, 0.03, 20), mat(0x1a120c), 0, 0.015, 0);
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * Math.PI * 2;
+    const s = add(f, G('stone', () => new THREE.DodecahedronGeometry(0.17, 0)), mat(i % 2 ? 0x7d8288 : 0x666b70), Math.cos(a) * 0.88, 0.1, Math.sin(a) * 0.88);
+    s.rotation.set(a, a * 2, 0);
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * Math.PI * 2 + 0.3;
+    const l = add(f, cyl(0.09, 0.1, 1.0, 7), mat(0x4b2e1a), Math.cos(a) * 0.22, 0.38, Math.sin(a) * 0.22);
+    l.rotation.z = Math.cos(a) * 0.65; l.rotation.x = -Math.sin(a) * 0.65;
+  }
+  const flames = [];
+  [[0.42, 1.3, 0xff4d1a, 0.5], [0.3, 1.0, 0xff9a2e, 0.6], [0.18, 0.7, 0xffe07a, 0.55]].forEach((c, i) => {
+    const m = add(f, cone(c[0], c[1], 10), new THREE.MeshBasicMaterial({ color: c[2], transparent: true, opacity: 0.9 }), 0, c[3], 0);
+    flames.push(m);
+  });
+  const light = new THREE.PointLight(0xff8a3c, 1.5, 11, 2);
+  light.position.set(0, 1.1, 0); f.add(light);
+  g.add(f);
+  return { flames, light };
+}
+
+/* ---- piece content ---- */
+function contentTent(g, anim) {
+  pine(g, -5.3, 0.8, 1.0); pine(g, -5.3, 3.4, 0.8);
+  const t = new THREE.Group(); t.position.set(-4.1, T, 1.9); t.rotation.y = 0.35;
+  const sh = new THREE.Shape(); sh.moveTo(-1, 0); sh.lineTo(1, 0); sh.lineTo(0, 1.4); sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 2, bevelEnabled: false }); geo.translate(0, 0, -1);
+  add(t, geo, mat(0xff7043), 0, 0, 0);
+  const dsh = new THREE.Shape(); dsh.moveTo(-0.42, 0); dsh.lineTo(0.42, 0); dsh.lineTo(0, 1.0); dsh.closePath();
+  add(t, new THREE.ShapeGeometry(dsh), new THREE.MeshStandardMaterial({ color: 0x3b1d12, side: THREE.DoubleSide }), 0, 0.01, 1.02);
+  const ridge = add(t, cyl(0.04, 0.04, 2.3, 6), mat(0x5b3a23), 0, 1.4, 0); ridge.rotation.x = Math.PI / 2;
+  [[-1.2, 1.2], [1.2, 1.2], [-1.2, -1.2], [1.2, -1.2]].forEach(p => {
+    const k = add(t, cyl(0.025, 0.025, 0.25, 5), mat(0xcccccc), p[0], 0.1, p[1]); k.rotation.z = 0.4;
+  });
+  g.add(t);
+  // lantern
+  add(g, cyl(0.1, 0.1, 0.22, 8), mat(0x333333), -3.3, T + 0.11, 3.3);
+  add(g, sph(0.1), new THREE.MeshBasicMaterial({ color: 0xffe9a0 }), -3.3, T + 0.3, 3.3);
+  const l = new THREE.PointLight(0xffd27a, 0.7, 5, 2); l.position.set(-3.3, T + 0.5, 3.3); g.add(l);
+  // backpack + mat
+  add(g, bx(0.5, 0.7, 0.3), mat(0x3a7d44), -5.3, T + 0.35, 2.9).rotation.y = 0.5;
+  add(g, bx(0.4, 0.18, 0.1), mat(0x2a5a32), -5.3, T + 0.3, 3.08).rotation.y = 0.5;
+  add(g, bx(0.6, 0.06, 1.2), mat(0x4a6fa5), -3.0 - 0.2, T + 0.03, 3.2 - 0.9).rotation.y = 0.2;
+}
+
+function contentFire(g, anim) {
+  anim.fire = campfire(g, 0, 2.2);
+  for (let i = 0; i < 6; i++) {
+    const l = add(g, cyl(0.09, 0.09, 0.9, 7), mat(0x5a3a22), -0.9 + (i % 3) * 0.2, T + 0.1 + Math.floor(i / 3) * 0.17, 3.35);
+    l.rotation.z = Math.PI / 2;
+  }
+}
+
+function contentMarshmallow(g, anim) {
+  const logM = mat(0x5a3a22);
+  const l1 = add(g, cyl(0.22, 0.22, 2.0, 10), logM, 3.5, T + 0.22, 2.3); l1.rotation.x = Math.PI / 2;
+  const l2 = add(g, cyl(0.22, 0.22, 1.6, 10), logM, 4.6, T + 0.22, 3.5); l2.rotation.z = Math.PI / 2;
+  add(g, cyl(0.35, 0.38, 0.45, 10), mat(0x6b4a2b), 5.0, T + 0.225, 1.5);
+  add(g, cyl(0.3, 0.3, 0.02, 10), mat(0xb08a5a), 5.0, T + 0.46, 1.5);
+  // s'more stack
+  const base = T + 0.47;
+  add(g, bx(0.34, 0.04, 0.34), mat(0xd9a45a), 5.0, base + 0.02, 1.5);
+  add(g, bx(0.3, 0.04, 0.3), mat(0x4a2a1a), 5.0, base + 0.06, 1.5);
+  add(g, cyl(0.14, 0.14, 0.14, 12), mat(0xfff3dc, { emissive: 0x443322 }), 5.0, base + 0.15, 1.5);
+  add(g, bx(0.34, 0.04, 0.34), mat(0xd9a45a), 5.0, base + 0.24, 1.5);
+  // roasting stick with glowing marshmallow
+  const st = new THREE.Group(); st.position.set(4.5, T, 2.7); st.rotation.z = 0.7;
+  add(st, cyl(0.025, 0.025, 1.8, 5), mat(0x7a5a38), 0, 0.9, 0);
+  add(st, cyl(0.1, 0.1, 0.22, 10), mat(0xf0a030, { emissive: 0x7a3a00 }), 0, 1.8, 0);
+  g.add(st);
+  // marshmallow bag
+  add(g, bx(0.42, 0.5, 0.2), mat(0xffffff), 5.4, T + 0.25, 3.3).rotation.y = -0.4;
+  add(g, bx(0.43, 0.12, 0.21), mat(0xe86a9a), 5.4, T + 0.3, 3.3).rotation.y = -0.4;
+  // mug
+  add(g, cyl(0.09, 0.08, 0.16, 10), mat(0xc0392b), 4.1, T + 0.08, 3.4);
+  pine(g, 5.3, 0.9, 0.8);
+}
+
+function contentFishing(g, anim) {
+  pine(g, -5.3, -3.5, 1.1); pine(g, -0.9, -3.6, 0.9); pine(g, -5.4, -0.8, 0.8);
+  const lake = new THREE.Mesh(new THREE.CircleGeometry(1, 48),
+    new THREE.MeshStandardMaterial({ color: 0x2a8fd6, roughness: 0.2, metalness: 0.1, emissive: 0x0a3a66, transparent: true, opacity: 0.93 }));
+  lake.scale.set(2.15, 1.0, 1); lake.rotation.x = -Math.PI / 2; lake.position.set(-3.2, T + 0.03, -2.3);
+  lake.userData.noShadow = true; g.add(lake);
+  // dock
+  for (let i = 0; i < 5; i++) add(g, bx(0.7, 0.06, 0.24), mat(0x8a6a44), -4.4, T + 0.18, -1.15 - i * 0.28);
+  [[-4.7, -1.1], [-4.1, -1.1], [-4.7, -2.3], [-4.1, -2.3]].forEach(p => add(g, cyl(0.04, 0.04, 0.3, 5), mat(0x5b3a23), p[0], T + 0.15, p[1]));
+  const fisher = person(g, -4.4, -2.1, Math.PI, 0xc0392b);
+  const rod = add(g, cyl(0.012, 0.012, 1.5, 4), mat(0x7a5a38), -4.4, T + 1.0, -2.65); rod.rotation.x = 0.9;
+  add(g, cyl(0.004, 0.004, 0.9, 3), mat(0xffffff), -4.4, T + 0.7, -3.25);
+  // rowboat
+  const boat = new THREE.Group(); boat.position.set(-2.3, T + 0.05, -2.6); boat.rotation.y = 0.4;
+  add(boat, bx(1.5, 0.22, 0.6), mat(0x8b5a2b), 0, 0.1, 0);
+  add(boat, bx(1.3, 0.05, 0.44), mat(0x5a3a1c), 0, 0.22, 0);
+  add(boat, bx(0.08, 0.3, 0.05), mat(0xc0c0c0), 0.3, 0.3, 0.3);
+  g.add(boat); anim.boat = boat;
+  // lily pads + reeds
+  [[-3.6, -1.9], [-1.9, -1.8], [-3.0, -3.0], [-2.6, -2.0]].forEach((p, i) => {
+    add(g, cyl(0.16, 0.16, 0.015, 10), mat(0x3e8e41), p[0], T + 0.05, p[1]);
+    if (i === 0) add(g, sph(0.05), mat(0xff9ec2), p[0], T + 0.09, p[1]);
+  });
+  [[-5.4, -2.0], [-5.3, -2.7], [-5.5, -3.0], [-1.0, -1.1], [-0.9, -1.4]].forEach(p => {
+    const r = add(g, cyl(0.015, 0.02, 0.8, 4), mat(0x5a8a3a), p[0], T + 0.4, p[1]); r.rotation.z = (p[0] % 0.3) - 0.15;
+    add(g, cyl(0.04, 0.04, 0.2, 6), mat(0x5a3a22), p[0], T + 0.78, p[1]);
+  });
+  // ripples
+  anim.ripples = [];
+  [0, 1].forEach(i => {
+    const r = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 32), new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.5, side: THREE.DoubleSide }));
+    r.rotation.x = -Math.PI / 2; r.position.set(-3.7, T + 0.05, -2.9); r.userData.noShadow = true; r.userData.phase = i * 0.5;
+    g.add(r); anim.ripples.push(r);
+  });
+  // jumping fish
+  const fish = new THREE.Group();
+  const fb = add(fish, sph(0.12), mat(0xffb74d, { emissive: 0x442200 }), 0, 0, 0); fb.scale.set(1.8, 0.8, 0.6);
+  const ft = add(fish, cone(0.09, 0.18, 4), mat(0xf09a2a), -0.26, 0, 0); ft.rotation.z = Math.PI / 2;
+  fish.visible = false; g.add(fish); anim.fish = fish;
+}
+
+function contentAnimals(g, anim) {
+  [[5.2, -3.4, 1.1], [3.4, -3.6, 0.9], [1.9, -3.3, 1.0], [5.4, -1.4, 0.8], [2.7, -1.6, 0.7], [2.0, -2.3, 0.75]].forEach(p => pine(g, p[0], p[1], p[2]));
+  deer(g, 3.6, -2.7, 0.5, 1.0);
+  deer(g, 4.4, -2.0, 2.4, 0.6);
+  fox(g, 1.4, -1.0, -0.6);
+  rabbit(g, 4.6, -3.2, 1.2);
+  owl(g, 5.3, -2.3);
+  [[3.0, -1.1], [5.1, -0.9]].forEach(p => {
+    add(g, cyl(0.03, 0.04, 0.12, 6), mat(0xeeeeee), p[0], T + 0.06, p[1]);
+    add(g, sph(0.1), mat(0xd9534f), p[0], T + 0.14, p[1]).scale.set(1, 0.6, 1);
+  });
+}
+
+const CONTENT = { tent: contentTent, fire: contentFire, marshmallow: contentMarshmallow, fishing: contentFishing, animals: contentAnimals };
+
+/* ===== PUZZLE VIEWER (3D) ===== */
+const unseen = new Set();      // pieces won but not yet placed in the 3D puzzle
+let V = null, puzzleRunning = false, puzzleRaf = 0;
+const puzzleOverlay = document.getElementById('puzzleOverlay');
+const puzzleStage = document.getElementById('puzzleStage');
+const puzzleCaption = document.getElementById('puzzleCaption');
+const puzzleBanner = document.getElementById('puzzleBanner');
+const puzzleReplay = document.getElementById('puzzleReplay');
+
+function foundCount() { return PIECE_ORDER.filter(k => progress[k]).length; }
+
+function paintTexture() {
+  const c = document.createElement('canvas'); c.width = 1200; c.height = 800;
+  const g = c.getContext('2d'), rnd = mulberry(7);
+  const X = x => (x + 6) * 100, Z = z => (z + 4) * 100;
+  const gr = g.createLinearGradient(0, 0, 0, 800);
+  gr.addColorStop(0, '#1f5130'); gr.addColorStop(1, '#35793e');
+  g.fillStyle = gr; g.fillRect(0, 0, 1200, 800);
+  for (let i = 0; i < 2400; i++) {
+    g.fillStyle = `rgba(${rnd() < 0.5 ? '20,80,40' : '80,140,64'},${0.05 + rnd() * 0.1})`;
+    g.beginPath(); g.arc(rnd() * 1200, rnd() * 800, 4 + rnd() * 18, 0, 7); g.fill();
+  }
+  // forest floor (animals piece)
+  const ff = g.createRadialGradient(X(3), Z(-2), 20, X(3), Z(-2), 330);
+  ff.addColorStop(0, 'rgba(8,36,18,.6)'); ff.addColorStop(1, 'rgba(8,36,18,0)');
+  g.fillStyle = ff; g.fillRect(X(0), Z(-4), 600, 400);
+  for (let i = 0; i < 160; i++) {
+    g.fillStyle = ['#8a5a2b', '#a8702f', '#6b4a2b', '#b5651d'][i % 4]; g.globalAlpha = 0.55;
+    g.beginPath(); g.ellipse(X(0.3) + rnd() * 560, Z(-3.8) + rnd() * 340, 5, 3, rnd() * 3, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+  // dirt path + fire clearing
+  g.lineCap = 'round'; g.strokeStyle = 'rgba(122,91,59,.9)'; g.lineWidth = 56;
+  g.beginPath(); g.moveTo(X(-4), Z(2.9)); g.quadraticCurveTo(X(-2), Z(3.7), X(0), Z(2.6));
+  g.quadraticCurveTo(X(2), Z(1.6), X(4), Z(2.7)); g.stroke();
+  const cl = g.createRadialGradient(X(0), Z(2.2), 20, X(0), Z(2.2), 150);
+  cl.addColorStop(0, '#5a4128'); cl.addColorStop(0.8, '#6e5233'); cl.addColorStop(1, 'rgba(110,82,51,0)');
+  g.fillStyle = cl; g.beginPath(); g.arc(X(0), Z(2.2), 150, 0, 7); g.fill();
+  // lake
+  g.fillStyle = '#b79c66'; g.beginPath(); g.ellipse(X(-3.2), Z(-2.3), 255, 135, 0, 0, 7); g.fill();
+  g.fillStyle = '#9c8450'; g.beginPath(); g.ellipse(X(-3.2), Z(-2.3), 232, 118, 0, 0, 7); g.fill();
+  const wg = g.createRadialGradient(X(-3.2), Z(-2.3), 10, X(-3.2), Z(-2.3), 220);
+  wg.addColorStop(0, '#4fb4ee'); wg.addColorStop(1, '#1766a8');
+  g.fillStyle = wg; g.beginPath(); g.ellipse(X(-3.2), Z(-2.3), 215, 100, 0, 0, 7); g.fill();
+  // flowers
+  for (let i = 0; i < 90; i++) {
+    g.fillStyle = ['#fff', '#ffe27a', '#ff9ec2', '#b39ddb'][i % 4];
+    g.beginPath(); g.arc(rnd() * 1200, rnd() * 800, 2.5, 0, 7); g.fill();
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+function buildPiece(key, tex, sideMat, anim) {
+  const def = PUZZLE[key], shape = jigsawShape(def.verts);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false, curveSegments: 14 });
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + 6) / 12, (pos.getY(i) + 4) / 8);
+  const topMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, emissive: 0xffd27f, emissiveIntensity: 0 });
+  const mesh = new THREE.Mesh(geo, [topMat, sideMat]);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 35), new THREE.LineBasicMaterial({ color: 0x1a0f08 })));
+  const g = new THREE.Group(); g.add(mesh);
+  CONTENT[key](g, anim);
+  g.traverse(o => { if (o.isMesh && !o.userData.noShadow) { o.castShadow = true; o.receiveShadow = true; } });
+  // pivot at piece centre so it can spin while flying in
+  const xs = def.verts.map(v => v[0]), ys = def.verts.map(v => v[1]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = -(Math.min(...ys) + Math.max(...ys)) / 2;
+  const holder = new THREE.Group(); holder.position.set(cx, 0, cz); g.position.set(-cx, 0, -cz); holder.add(g);
+  // ghost slot
+  const ghost = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.1, bevelEnabled: false, curveSegments: 14 }),
+    new THREE.MeshBasicMaterial({ color: 0x6aa0c0, transparent: true, opacity: 0.14 }));
+  ghost.rotation.x = -Math.PI / 2; ghost.position.y = 0.2;
+  ghost.add(new THREE.LineSegments(new THREE.EdgesGeometry(ghost.geometry, 35), new THREE.LineBasicMaterial({ color: 0x8fc4e0 })));
+  return { key, holder, ghost, topMat, cx, cz, anim: null, flash: 0 };
+}
+
+function ensureViewer() {
+  if (V) return true;
+  if (!window.THREE) {
+    puzzleStage.innerHTML = '<div style="padding:40px;text-align:center;opacity:.8">The 3D view needs an internet connection to load three.js.<br>Please reconnect and reopen the puzzle.</div>';
+    return false;
+  }
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  puzzleStage.innerHTML = ''; puzzleStage.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x07121c);
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
+
+  scene.add(new THREE.HemisphereLight(0x8fb4ff, 0x1a2a1a, 0.7));
+  const moon = new THREE.DirectionalLight(0xaec6ff, 0.85);
+  moon.position.set(-9, 15, 10); moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048);
+  Object.assign(moon.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 50 });
+  scene.add(moon);
+
+  // surroundings
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(45, 48), new THREE.MeshStandardMaterial({ color: 0x0b1a10, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.6; ground.receiveShadow = true; scene.add(ground);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(12.7, 0.3, 8.7), new THREE.MeshStandardMaterial({ color: 0x3a2616, roughness: 0.8 }));
+  slab.position.y = 0.05; slab.receiveShadow = true; scene.add(slab);
+  const rnd = mulberry(21);
+  for (let i = 0; i < 34; i++) {
+    const a = rnd() * Math.PI * 2, r = 11 + rnd() * 12;
+    pine(scene, Math.cos(a) * r * 1.15, Math.sin(a) * r * 0.9, 0.9 + rnd() * 0.9).position.y = -0.6;
+  }
+  const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16), new THREE.MeshBasicMaterial({ color: 0xf4f1d8 }));
+  moonMesh.position.set(-30, 26, -55); scene.add(moonMesh);
+  const sp = new Float32Array(900);
+  for (let i = 0; i < 300; i++) {
+    const a = rnd() * Math.PI * 2, e = 0.1 + rnd() * 1.2;
+    sp[i * 3] = Math.cos(a) * Math.cos(e) * 90; sp[i * 3 + 1] = Math.sin(e) * 90; sp[i * 3 + 2] = Math.sin(a) * Math.cos(e) * 90;
+  }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false })));
+  // fireflies
+  const FF = 70, fbase = new Float32Array(FF * 3), fpos = new Float32Array(FF * 3);
+  for (let i = 0; i < FF; i++) { fbase[i * 3] = (rnd() - 0.5) * 18; fbase[i * 3 + 1] = 0.9 + rnd() * 3; fbase[i * 3 + 2] = (rnd() - 0.5) * 12; }
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fpos, 3));
+  scene.add(new THREE.Points(fg, new THREE.PointsMaterial({ color: 0xd8ff7a, size: 0.14, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })));
+
+  // pieces
+  const tex = paintTexture(); tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const sideMat = new THREE.MeshStandardMaterial({ color: 0x2b1a10, roughness: 0.9 });
+  const anim = {}, pieces = {};
+  PIECE_ORDER.forEach(k => {
+    const p = buildPiece(k, tex, sideMat, anim);
+    pieces[k] = p; scene.add(p.ghost); scene.add(p.holder); p.holder.visible = false;
+  });
+
+  V = { renderer, scene, camera, pieces, anim, ffBase: fbase, ffPos: fpos, ffGeo: fg, theta: 0.0, phi: 1.0, zoom: 1, base: 16,
+        lastInput: -99, dragging: false, last: performance.now() / 1000, complete: false };
+
+  // controls
+  const el = renderer.domElement; el.style.touchAction = 'none';
+  let px = 0, py = 0;
+  el.addEventListener('pointerdown', e => { V.dragging = true; px = e.clientX; py = e.clientY; el.setPointerCapture(e.pointerId); puzzleStage.classList.add('grabbing'); });
+  el.addEventListener('pointermove', e => {
+    if (!V.dragging) return;
+    V.theta -= (e.clientX - px) * 0.007; V.phi = Math.min(1.45, Math.max(0.25, V.phi - (e.clientY - py) * 0.005));
+    px = e.clientX; py = e.clientY; V.lastInput = performance.now() / 1000;
+  });
+  const up = () => { V.dragging = false; puzzleStage.classList.remove('grabbing'); V.lastInput = performance.now() / 1000; };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('wheel', e => { e.preventDefault(); V.zoom = Math.min(1.8, Math.max(0.55, V.zoom * (1 + Math.sign(e.deltaY) * 0.08))); V.lastInput = performance.now() / 1000; }, { passive: false });
+  window.addEventListener('resize', () => { if (puzzleRunning) resizePuzzle(); });
+  return true;
+}
+
+function resizePuzzle() {
+  const w = puzzleStage.clientWidth || 800, h = puzzleStage.clientHeight || 600;
+  V.renderer.setSize(w, h); V.camera.aspect = w / h; V.camera.updateProjectionMatrix();
+  V.base = Math.max(16, 10 / (0.414 * (w / h)));
+}
+
+const bounceOut = k => {
+  const n = 7.5625, d = 2.75;
+  if (k < 1 / d) return n * k * k;
+  if (k < 2 / d) return n * (k -= 1.5 / d) * k + 0.75;
+  if (k < 2.5 / d) return n * (k -= 2.25 / d) * k + 0.9375;
+  return n * (k -= 2.625 / d) * k + 0.984375;
+};
+
+function startPieceAnim(p, delay) {
+  const now = performance.now() / 1000, i = PIECE_ORDER.indexOf(p.key);
+  const side = (i % 2 ? 1 : -1);
+  p.anim = { start: now + delay, dur: 1.7, dx: p.cx * 1.6 + side * 3, dy: 11 + i, dz: p.cz * 1.6 + 7, spin: side * Math.PI * 1.5, tilt: 0.7 };
+  p.holder.visible = false; p.ghost.visible = true;
+}
+
+function syncPieces(replay) {
+  let delay = 0.4;
+  V.complete = false; puzzleBanner.classList.remove('show');
+  PIECE_ORDER.forEach(k => {
+    const p = V.pieces[k];
+    if (!progress[k]) { p.anim = null; p.holder.visible = false; p.ghost.visible = true; return; }
+    if (replay || unseen.has(k)) { startPieceAnim(p, delay); delay += 0.9; }
+    else { p.anim = null; p.holder.visible = true; p.ghost.visible = false; p.holder.position.set(p.cx, 0, p.cz); p.holder.rotation.set(0, 0, 0); }
+  });
+  unseen.clear();
+  updatePuzzleCaption();
+}
+
+function updatePuzzleCaption() {
+  const n = foundCount();
+  puzzleCaption.textContent = n < 5 ? `${n} / 5 pieces found · win the mini games to find the rest` : 'Drag to rotate · scroll to zoom';
+  puzzleReplay.style.display = n === 5 ? '' : 'none';
+}
+
+function puzzleFrame() {
+  if (!puzzleRunning) return;
+  puzzleRaf = requestAnimationFrame(puzzleFrame);
+  const now = performance.now() / 1000, dt = Math.min(0.05, now - V.last); V.last = now;
+  let busy = false;
+
+  PIECE_ORDER.forEach(k => {
+    const p = V.pieces[k];
+    if (p.anim) {
+      busy = true;
+      const a = p.anim, kk = (now - a.start) / a.dur;
+      if (kk < 0) { p.holder.visible = false; }
+      else if (kk >= 1) {
+        p.anim = null; p.holder.visible = true; p.ghost.visible = false;
+        p.holder.position.set(p.cx, 0, p.cz); p.holder.rotation.set(0, 0, 0); p.flash = 1;
+      } else {
+        p.holder.visible = true;
+        const e = 1 - Math.pow(1 - kk, 3), b = bounceOut(kk);
+        p.holder.position.set(p.cx + a.dx * (1 - e), a.dy * (1 - b), p.cz + a.dz * (1 - e));
+        p.holder.rotation.set(a.tilt * (1 - e), a.spin * (1 - e), 0);
+      }
+    }
+    if (p.flash > 0) { p.flash = Math.max(0, p.flash - dt * 1.4); p.topMat.emissiveIntensity = p.flash * 0.7; }
+  });
+
+  if (!busy && !V.complete && foundCount() === 5) {
+    V.complete = true; V.phi = Math.min(V.phi, 0.95);
+    puzzleBanner.classList.add('show'); updatePuzzleCaption();
+  }
+  if (busy) updatePuzzleCaption();
+
+  // animated scenery
+  const A = V.anim;
+  if (A.fire) {
+    A.fire.flames.forEach((f, i) => {
+      f.scale.set(1 + Math.sin(now * 9 + i * 2) * 0.1, 1 + Math.sin(now * 12 + i) * 0.16, 1 + Math.cos(now * 8 + i) * 0.1);
+    });
+    A.fire.light.intensity = 1.4 + Math.sin(now * 17) * 0.2 + Math.sin(now * 9.3) * 0.15;
+  }
+  if (A.boat) A.boat.position.y = T + 0.05 + Math.sin(now * 1.6) * 0.03;
+  if (A.ripples) A.ripples.forEach(r => {
+    const u = ((now * 0.5 + r.userData.phase) % 1);
+    r.scale.setScalar(0.1 + u * 0.7); r.material.opacity = 0.5 * (1 - u);
+  });
+  if (A.fish) {
+    const u = (now * 0.28) % 1;
+    if (u < 0.3) {
+      const s = u / 0.3; A.fish.visible = true;
+      A.fish.position.set(-2.2 + s * 1.0, T + 0.1 + Math.sin(s * Math.PI) * 0.8, -3.0 + s * 0.2);
+      A.fish.rotation.z = (0.5 - s) * 1.6;
+    } else A.fish.visible = false;
+  }
+  for (let i = 0; i < V.ffBase.length / 3; i++) {
+    V.ffPos[i * 3] = V.ffBase[i * 3] + Math.sin(now * 0.6 + i) * 0.7;
+    V.ffPos[i * 3 + 1] = V.ffBase[i * 3 + 1] + Math.sin(now * 0.9 + i * 1.7) * 0.4;
+    V.ffPos[i * 3 + 2] = V.ffBase[i * 3 + 2] + Math.cos(now * 0.5 + i * 0.7) * 0.7;
+  }
+  V.ffGeo.attributes.position.needsUpdate = true;
+
+  // camera
+  if (!V.dragging && (V.complete || now - V.lastInput > 3)) V.theta += dt * (V.complete ? 0.16 : 0.07);
+  const r = V.base * V.zoom, sp = Math.sin(V.phi);
+  V.camera.position.set(r * sp * Math.sin(V.theta), r * Math.cos(V.phi) + 0.6, r * sp * Math.cos(V.theta));
+  V.camera.lookAt(0, 0.6, 0);
+  V.renderer.render(V.scene, V.camera);
+}
+
+function openPuzzle() {
+  puzzleOverlay.classList.add('open');
+  if (!ensureViewer()) return;
+  puzzleRunning = true; V.last = performance.now() / 1000;
+  resizePuzzle(); syncPieces(false);
+  cancelAnimationFrame(puzzleRaf); puzzleFrame();
+}
+function closePuzzle() {
+  puzzleOverlay.classList.remove('open'); puzzleRunning = false; cancelAnimationFrame(puzzleRaf);
+}
+
+document.getElementById('puzzleClose').addEventListener('click', closePuzzle);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && puzzleOverlay.classList.contains('open')) closePuzzle(); });
+puzzleReplay.addEventListener('click', () => { if (V) { syncPieces(true); V.lastInput = performance.now() / 1000; } });
+document.getElementById('puzzleReset').addEventListener('click', () => {
+  if (!confirm('Reset all progress and puzzle pieces?')) return;
+  progress = {}; unseen.clear(); saveProgress(); updateProgressUI(); closePuzzle();
+});
+document.getElementById('puzzleTray').addEventListener('click', openPuzzle);
+
+/* ===== TRAY + REWARD POP-UP ===== */
+const trayPieces = document.getElementById('trayPieces');
+trayPieces.innerHTML = PIECE_ORDER.map(k =>
+  `<svg class="tray-piece" data-key="${k}" viewBox="0 0 100 100" style="--c:${PUZZLE[k].color}" title="${PUZZLE[k].label}"><path d="${PIECE_PATH}"/></svg>`).join('');
+function updateTray() {
+  trayPieces.querySelectorAll('.tray-piece').forEach(s => s.classList.toggle('found', !!progress[s.dataset.key]));
+}
+
+function removeReward() { const r = document.getElementById('rewardOverlay'); if (r) r.remove(); }
+function showReward(key, isNew) {
+  removeReward();
+  const def = PUZZLE[key], n = foundCount();
+  const r = document.createElement('div'); r.className = 'reward'; r.id = 'rewardOverlay'; r.style.setProperty('--c', def.color);
+  r.innerHTML = `<svg viewBox="0 0 100 100"><path d="${PIECE_PATH}" fill="${def.color}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>
+    <div class="reward-title">${isNew ? '✨ Puzzle piece found!' : 'You already have this piece'}</div>
+    <div class="reward-sub">${def.label} piece · ${n} / 5 collected</div>
+    <div class="reward-actions"><button class="btn" id="rwPlace">${n === 5 ? 'Build the camp site!' : 'Place it in the puzzle'}</button>
+    <button class="btn secondary" id="rwKeep">Keep playing</button></div>`;
+  panel.appendChild(r);
+  document.getElementById('rwPlace').addEventListener('click', () => { removeReward(); openPuzzle(); });
+  document.getElementById('rwKeep').addEventListener('click', removeReward);
+}
+
+    updateProgressUI();
+  </script>
+</body>
+</html>

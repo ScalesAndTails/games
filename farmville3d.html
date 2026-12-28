@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>3D Farm Game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin:0; height:100%; overflow:hidden; font-family:Arial,Helvetica,sans-serif; background:#87ceeb; user-select:none; }
+  canvas { display:block; }
+  #hud { position:absolute; top:10px; left:10px; background:rgba(0,0,0,.55); color:#fff; padding:10px 14px; border-radius:10px; font-size:15px; line-height:1.5; }
+  #toolbar { position:absolute; bottom:12px; left:50%; transform:translateX(-50%); display:flex; gap:8px; }
+  .tool { background:rgba(0,0,0,.6); color:#fff; padding:8px 12px; border-radius:10px; cursor:pointer; border:3px solid transparent; text-align:center; font-size:14px; min-width:70px; }
+  .tool.active { border-color:#ffd54a; background:rgba(60,40,0,.8); }
+  #msg { position:absolute; top:12px; left:50%; transform:translateX(-50%); background:rgba(255,255,255,.85); padding:6px 14px; border-radius:10px; font-size:14px; opacity:0; transition:opacity .3s; }
+  #help { position:absolute; top:10px; right:10px; background:rgba(0,0,0,.45); color:#fff; padding:8px 12px; border-radius:10px; font-size:12px; max-width:220px; }
+</style>
+</head>
+<body>
+<div id="hud"></div>
+<div id="msg"></div>
+<div id="help">
+  <b>Controls</b><br>
+  Left-click a tile to use the selected tool.<br>
+  Drag (right mouse / or hold Shift + drag) to rotate. Wheel to zoom.<br>
+  Keys 1-6 select tools.
+</div>
+<div id="toolbar"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ===================== GAME DATA =====================
+const GRID = 8;            // 8x8 farm plots
+const TILE = 2;            // size of each tile in world units
+
+// Crop definitions: cost to plant, sell price, growth time in seconds, color
+const CROPS = {
+  wheat:      { name:'Wheat',      cost:5,  price:12, time:12, color:0xf2d04b },
+  carrot:     { name:'Carrot',     cost:8,  price:20, time:18, color:0xff8c1a },
+  pumpkin:    { name:'Pumpkin',    cost:15, price:40, time:30, color:0xe8661a },
+  strawberry: { name:'Strawberry', cost:12, price:30, time:24, color:0xe0243c }
+};
+
+const state = { coins:50, xp:0, level:1, tool:'plow', seed:'wheat' };
+
+// Tools shown in the toolbar
+const TOOLS = [
+  { id:'plow',       label:'1 Plow',       key:'1' },
+  { id:'wheat',      label:'2 Wheat ($5)', key:'2' },
+  { id:'carrot',     label:'3 Carrot ($8)',key:'3' },
+  { id:'pumpkin',    label:'4 Pumpkin ($15)', key:'4' },
+  { id:'strawberry', label:'5 Strawb. ($12)', key:'5' },
+  { id:'harvest',    label:'6 Harvest',    key:'6' }
+];
+
+// ===================== THREE.JS SETUP =====================
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 40, 90);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 200);
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+// Lights
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+sun.position.set(15, 25, 10);
+sun.castShadow = true;
+sun.shadow.camera.left = -25; sun.shadow.camera.right = 25;
+sun.shadow.camera.top = 25;   sun.shadow.camera.bottom = -25;
+sun.shadow.mapSize.set(2048, 2048);
+scene.add(sun);
+
+// Ground
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshLambertMaterial({ color:0x5cae48 })
+);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// ===================== ORBIT CAMERA (manual) =====================
+const cam = { angle:Math.PI/4, pitch:0.9, dist:26 };
+function updateCamera() {
+  const t = new THREE.Vector3(0, 0, 0);
+  camera.position.set(
+    t.x + cam.dist * Math.cos(cam.pitch) * Math.sin(cam.angle),
+    t.y + cam.dist * Math.sin(cam.pitch),
+    t.z + cam.dist * Math.cos(cam.pitch) * Math.cos(cam.angle)
+  );
+  camera.lookAt(t);
+}
+updateCamera();
+
+let dragging = false, lastX = 0, lastY = 0, moved = 0;
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+renderer.domElement.addEventListener('mousedown', e => {
+  if (e.button === 2 || e.shiftKey) { dragging = true; lastX = e.clientX; lastY = e.clientY; }
+  moved = 0;
+});
+addEventListener('mouseup', () => dragging = false);
+addEventListener('mousemove', e => {
+  if (dragging) {
+    cam.angle -= (e.clientX - lastX) * 0.007;
+    cam.pitch = Math.min(1.4, Math.max(0.3, cam.pitch + (e.clientY - lastY) * 0.005));
+    lastX = e.clientX; lastY = e.clientY;
+    updateCamera();
+  }
+  updateHover(e);
+});
+addEventListener('wheel', e => {
+  cam.dist = Math.min(45, Math.max(10, cam.dist + e.deltaY * 0.02));
+  updateCamera();
+});
+
+// ===================== FARM TILES =====================
+const tiles = [];            // all tile objects
+const tileMeshes = [];       // meshes for raycasting
+const grassMat = new THREE.MeshLambertMaterial({ color:0x6cc04f });
+const soilMat  = new THREE.MeshLambertMaterial({ color:0x6b4423 });
+const wetMat   = new THREE.MeshLambertMaterial({ color:0x4a2d14 });
+
+for (let x = 0; x < GRID; x++) {
+  for (let z = 0; z < GRID; z++) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(TILE*0.95, 0.3, TILE*0.95), grassMat);
+    mesh.position.set((x - GRID/2 + 0.5) * TILE, 0.15, (z - GRID/2 + 0.5) * TILE);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    const tile = { x, z, mesh, plowed:false, crop:null, planted:0, plant:null };
+    mesh.userData.tile = tile;
+    tiles.push(tile);
+    tileMeshes.push(mesh);
+  }
+}
+
+// ===================== DECORATIONS =====================
+// Barn
+function makeBarn() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 4), new THREE.MeshLambertMaterial({ color:0xb22222 }));
+  body.position.y = 1.5; body.castShadow = true; g.add(body);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(3.6, 2, 4), new THREE.MeshLambertMaterial({ color:0x4a4a4a }));
+  roof.position.y = 4; roof.rotation.y = Math.PI/4; roof.castShadow = true; g.add(roof);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 0.1), new THREE.MeshLambertMaterial({ color:0xffffff }));
+  door.position.set(0, 1.1, 2.05); g.add(door);
+  return g;
+}
+const barn = makeBarn();
+barn.position.set(-16, 0, -6);
+scene.add(barn);
+
+// Trees
+function makeTree(x, z) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2, 8), new THREE.MeshLambertMaterial({ color:0x6b4423 }));
+  trunk.position.y = 1; trunk.castShadow = true; g.add(trunk);
+  const leaves = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 10), new THREE.MeshLambertMaterial({ color:0x2e8b3a }));
+  leaves.position.y = 3; leaves.castShadow = true; g.add(leaves);
+  g.position.set(x, 0, z);
+  scene.add(g);
+}
+[[-12,10],[14,-12],[16,8],[-14,14],[12,15],[-20,0],[20,-2],[8,-18],[-8,-18]].forEach(p => makeTree(p[0], p[1]));
+
+// Fence around the farm
+const fenceMat = new THREE.MeshLambertMaterial({ color:0xc9a26b });
+const half = GRID * TILE / 2 + 0.6;
+for (let i = -half; i <= half; i += 1.5) {
+  [[i, -half],[i, half],[-half, i],[half, i]].forEach(p => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1, 0.2), fenceMat);
+    post.position.set(p[0], 0.5, p[1]); post.castShadow = true; scene.add(post);
+  });
+}
+[[0,-half,half*2,0.1,0.1],[0,half,half*2,0.1,0.1]].forEach(p => {
+  const r = new THREE.Mesh(new THREE.BoxGeometry(p[2], 0.1, 0.1), fenceMat); r.position.set(p[0], 0.7, p[1]); scene.add(r);
+});
+[[-half],[half]].forEach(p => {
+  const r = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, half*2), fenceMat); r.position.set(p[0], 0.7, 0); scene.add(r);
+});
+
+// Wandering chickens for ambience
+const chickens = [];
+function makeChicken() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), new THREE.MeshLambertMaterial({ color:0xffffff }));
+  body.position.y = 0.45; body.scale.set(1, 0.9, 1.2); body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), new THREE.MeshLambertMaterial({ color:0xffffff }));
+  head.position.set(0, 0.85, 0.35); g.add(head);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 6), new THREE.MeshLambertMaterial({ color:0xffa500 }));
+  beak.position.set(0, 0.85, 0.57); beak.rotation.x = Math.PI/2; g.add(beak);
+  const comb = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.15), new THREE.MeshLambertMaterial({ color:0xff0000 }));
+  comb.position.set(0, 1.07, 0.35); g.add(comb);
+  g.position.set(-12 + Math.random()*3, 0, -2 + Math.random()*6);
+  g.userData = { target:g.position.clone(), wait:0 };
+  scene.add(g);
+  chickens.push(g);
+}
+for (let i = 0; i < 4; i++) makeChicken();
+
+// ===================== PLANT VISUALS =====================
+// Builds a mesh for a crop; scale is controlled by growth progress
+function makePlant(type) {
+  const c = CROPS[type];
+  const g = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({ color:c.color });
+  const green = new THREE.MeshLambertMaterial({ color:0x2f9e3a });
+  if (type === 'wheat') {
+    for (let i = 0; i < 7; i++) {
+      const s = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1, 5), mat);
+      s.position.set((Math.random()-0.5)*1.1, 0.5, (Math.random()-0.5)*1.1);
+      g.add(s);
+    }
+  } else if (type === 'carrot') {
+    for (let i = 0; i < 4; i++) {
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.8, 5), green);
+      leaf.position.set((Math.random()-0.5)*0.8, 0.5, (Math.random()-0.5)*0.8);
+      g.add(leaf);
+    }
+    const top = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 8), mat);
+    top.rotation.x = Math.PI; top.position.y = 0.15; g.add(top);
+  } else if (type === 'pumpkin') {
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), mat);
+    p.scale.y = 0.75; p.position.y = 0.4; g.add(p);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.25, 6), green);
+    stem.position.y = 0.85; g.add(stem);
+  } else {
+    for (let i = 0; i < 4; i++) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 8), mat);
+      b.position.set((Math.random()-0.5)*0.9, 0.2, (Math.random()-0.5)*0.9);
+      g.add(b);
+    }
+    const bush = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), green);
+    bush.position.y = 0.3; bush.scale.y = 0.6; g.add(bush);
+    g.children.forEach(ch => ch.castShadow = true);
+    return g;
+  }
+  g.children.forEach(ch => ch.castShadow = true);
+  return g;
+}
+
+// ===================== GAME ACTIONS =====================
+function msg(text) {
+  const m = document.getElementById('msg');
+  m.textContent = text; m.style.opacity = 1;
+  clearTimeout(msg.t);
+  msg.t = setTimeout(() => m.style.opacity = 0, 1800);
+}
+
+function addXP(n) {
+  state.xp += n;
+  const need = state.level * 50;
+  if (state.xp >= need) {
+    state.xp -= need; state.level++;
+    state.coins += 25;
+    msg('Level up! You are now level ' + state.level + ' (+25 coins)');
+  }
+}
+
+function growth(tile) {
+  if (!tile.crop) return 0;
+  return Math.min(1, (performance.now()/1000 - tile.planted) / CROPS[tile.crop].time);
+}
+
+function useTool(tile) {
+  const t = state.tool;
+  if (t === 'plow') {
+    if (tile.crop) return msg('Something is growing here!');
+    if (tile.plowed) return msg('Already plowed.');
+    tile.plowed = true;
+    tile.mesh.material = soilMat;
+    addXP(1);
+  } else if (CROPS[t]) {
+    if (!tile.plowed) return msg('Plow the tile first.');
+    if (tile.crop) return msg('Tile is occupied.');
+    const c = CROPS[t];
+    if (state.coins < c.cost) return msg('Not enough coins!');
+    state.coins -= c.cost;
+    tile.crop = t;
+    tile.planted = performance.now()/1000;
+    tile.plant = makePlant(t);
+    tile.plant.position.copy(tile.mesh.position); tile.plant.position.y = 0.3;
+    tile.plant.scale.setScalar(0.15);
+    scene.add(tile.plant);
+    tile.mesh.material = wetMat;
+  } else if (t === 'harvest') {
+    if (!tile.crop) return msg('Nothing to harvest.');
+    if (growth(tile) < 1) return msg('Not ripe yet!');
+    const c = CROPS[tile.crop];
+    state.coins += c.price;
+    addXP(5);
+    msg('Harvested ' + c.name + ' for $' + c.price);
+    scene.remove(tile.plant);
+    tile.plant = null; tile.crop = null;
+    tile.plowed = false;
+    tile.mesh.material = grassMat;
+  }
+  updateHUD();
+  ofsSave();
+}
+
+// ===================== INPUT / PICKING =====================
+const ray = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+let hovered = null;
+
+function pick(e) {
+  mouse.x = (e.clientX / innerWidth) * 2 - 1;
+  mouse.y = -(e.clientY / innerHeight) * 2 + 1;
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(tileMeshes)[0];
+  return hit ? hit.object.userData.tile : null;
+}
+
+function updateHover(e) {
+  const t = pick(e);
+  if (hovered && hovered !== t) hovered.mesh.position.y = 0.15;
+  hovered = t;
+  if (hovered) hovered.mesh.position.y = 0.3;   // lift the hovered tile
+}
+
+renderer.domElement.addEventListener('click', e => {
+  if (e.shiftKey || dragging) return;
+  const t = pick(e);
+  if (t) useTool(t);
+});
+
+// Toolbar
+const toolbar = document.getElementById('toolbar');
+TOOLS.forEach(t => {
+  const d = document.createElement('div');
+  d.className = 'tool'; d.id = 'tool-' + t.id; d.textContent = t.label;
+  d.onclick = () => selectTool(t.id);
+  toolbar.appendChild(d);
+});
+function selectTool(id) {
+  state.tool = id;
+  TOOLS.forEach(t => document.getElementById('tool-' + t.id).classList.toggle('active', t.id === id));
+}
+selectTool('plow');
+addEventListener('keydown', e => {
+  const t = TOOLS.find(t => t.key === e.key);
+  if (t) selectTool(t.id);
+});
+
+function updateHUD() {
+  const need = state.level * 50;
+  document.getElementById('hud').innerHTML =
+    '<b>Coins:</b> $' + state.coins + '<br><b>Level:</b> ' + state.level +
+    '<br><b>XP:</b> ' + state.xp + ' / ' + need;
+}
+updateHUD();
+
+
+// ===================== OF SAVE RETROFIT (ofsave_3dfarmgame): coins/xp/level + every plot =====================
+function ofsSave() {
+  if (window.__ofsWiped) return;
+  try {
+    const nowS = performance.now() / 1000;
+    const td = tiles.map(t => ({ p: t.plowed ? 1 : 0, c: t.crop || null, age: t.crop ? Math.max(0, nowS - t.planted) : 0 }));
+    localStorage.setItem('ofsave_3dfarmgame', JSON.stringify({ coins: state.coins, xp: state.xp, level: state.level, tool: state.tool, tiles: td }));
+  } catch (e) {}
+}
+(function ofsLoad() {
+  try {
+    const d = JSON.parse(localStorage.getItem('ofsave_3dfarmgame') || 'null');
+    if (!d) return;
+    if (typeof d.coins === 'number') state.coins = d.coins;
+    if (typeof d.xp === 'number') state.xp = d.xp;
+    if (typeof d.level === 'number' && d.level >= 1) state.level = Math.floor(d.level);
+    const nowS = performance.now() / 1000;
+    if (Array.isArray(d.tiles)) d.tiles.forEach((td, i) => {
+      const t = tiles[i]; if (!t || !td) return;
+      if (td.p) { t.plowed = true; t.mesh.material = soilMat; }
+      if (td.c && CROPS[td.c]) {
+        t.plowed = true; t.crop = td.c; t.planted = nowS - (td.age || 0);
+        t.plant = makePlant(td.c);
+        t.plant.position.copy(t.mesh.position); t.plant.position.y = 0.3;
+        const gr = Math.min(1, (td.age || 0) / CROPS[td.c].time);
+        t.plant.scale.setScalar(0.15 + gr * 0.85);
+        scene.add(t.plant);
+        t.mesh.material = wetMat;
+      }
+    });
+    if (d.tool && TOOLS.some(t => t.id === d.tool)) selectTool(d.tool);
+    updateHUD();
+  } catch (e) {}
+})();
+window.addEventListener('beforeunload', ofsSave);
+const ofsFarmBtn = document.createElement('button');
+ofsFarmBtn.textContent = '\u21BA Reset';
+ofsFarmBtn.title = 'Erase saved farm progress';
+ofsFarmBtn.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;opacity:.4;font-size:12px;padding:6px 10px;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;border:1px solid #888;cursor:pointer';
+ofsFarmBtn.onmouseenter = () => { ofsFarmBtn.style.opacity = '1'; };
+ofsFarmBtn.onmouseleave = () => { ofsFarmBtn.style.opacity = '.4'; };
+ofsFarmBtn.onclick = () => { if (confirm('Erase your saved farm (coins, level and all plots)?')) { window.__ofsWiped = true; try { localStorage.removeItem('ofsave_3dfarmgame'); } catch (e) {} location.reload(); } };
+document.body.appendChild(ofsFarmBtn);
+window.OFS = { save: ofsSave, state: state, tiles: tiles };
+
+// ===================== MAIN LOOP =====================
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  const now = performance.now() / 1000;
+
+  // Grow plants; ripe crops gently bob so you can tell they are ready
+  tiles.forEach(tile => {
+    if (!tile.crop) return;
+    const gr = growth(tile);
+    const s = 0.15 + gr * 0.85;
+    tile.plant.scale.setScalar(s);
+    tile.plant.rotation.y = gr >= 1 ? Math.sin(now * 3 + tile.x) * 0.15 : 0;
+    if (gr >= 1) tile.plant.position.y = 0.3 + Math.abs(Math.sin(now * 4 + tile.z)) * 0.08;
+  });
+
+  // Chickens wander randomly
+  chickens.forEach(c => {
+    const d = c.userData;
+    const dir = d.target.clone().sub(c.position); dir.y = 0;
+    if (dir.length() < 0.3) {
+      d.wait -= dt;
+      if (d.wait <= 0) {
+        d.target.set(-20 + Math.random()*8, 0, -10 + Math.random()*14);
+        d.wait = 1 + Math.random() * 3;
+      }
+    } else {
+      dir.normalize();
+      c.position.addScaledVector(dir, dt * 1.2);
+      c.rotation.y = Math.atan2(dir.x, dir.z);
+      c.position.y = Math.abs(Math.sin(now * 10)) * 0.08;
+    }
+  });
+
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+msg('Welcome! Plow a tile, then plant a seed.');
+</script>
+</body>
+</html>

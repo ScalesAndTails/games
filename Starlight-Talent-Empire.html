@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Starlight Talent Empire</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito:wght@600;800&display=swap">
+<style>
+:root{--bg:#fff3dc;--card:#fff;--ink:#2a1540;--mut:#7d6a90;--gold:#f2a900;--rose:#e8346f;--teal:#12a595;--line:#ecd9c0;--tile:#f6e8ff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b0f2c;--card:#2a1842;--ink:#fff3dc;--mut:#b9a5d0;--gold:#ffc94a;--rose:#ff5a8a;--teal:#2fd6c4;--line:#43295f;--tile:#3a2358;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1b0f2c;--card:#2a1842;--ink:#fff3dc;--mut:#b9a5d0;--gold:#ffc94a;--rose:#ff5a8a;--teal:#2fd6c4;--line:#43295f;--tile:#3a2358;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 16px/1.4 Nunito,system-ui,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:460px;padding:14px 14px 28px}
+h1{font:400 26px/1.1 "Bowlby One",Impact,sans-serif;margin:4px 0 2px;color:var(--rose)}
+.sub{color:var(--mut);margin:0 0 12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.stat{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:6px 10px}
+.stat b{display:block;font-weight:800;font-size:20px}
+.stat span{color:var(--mut);font-size:13px}
+.bar{height:14px;border-radius:7px;background:var(--line);overflow:hidden;margin:0 0 4px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--rose));transition:width .3s}
+.goal{display:flex;justify-content:space-between;color:var(--mut);font-size:14px;margin-bottom:10px}
+#msg{min-height:22px;color:var(--teal);font-weight:800;text-align:center;margin-bottom:6px}
+.wrap{position:relative}
+#board{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:6px}
+#board button{aspect-ratio:1;border:0;border-radius:10px;background:var(--tile);font-size:clamp(22px,8vw,36px);line-height:1;padding:0;cursor:pointer;color:inherit;transition:transform .12s}
+#board button.sel{outline:3px solid var(--gold);transform:scale(1.08)}
+#board button:focus-visible{outline:3px solid var(--teal)}
+#board button.e{background:transparent;cursor:default}
+.ov{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 88%,transparent);border-radius:16px;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;gap:10px}
+.ov.on{display:flex}
+.ov h2{font:400 28px "Bowlby One",Impact,sans-serif;margin:0;color:var(--gold)}
+.ov p{margin:0}
+.btn{font:800 16px Nunito,system-ui,sans-serif;border:0;border-radius:12px;padding:10px 18px;background:var(--rose);color:#fff;cursor:pointer}
+h3{margin:18px 0 8px;font-size:17px}
+.up{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;color:var(--ink);font:600 15px/1.3 Nunito,system-ui,sans-serif;cursor:pointer}
+.up small{display:block;color:var(--mut);font-weight:600}
+.up em{font-style:normal;font-weight:800;color:var(--gold);white-space:nowrap}
+.up:disabled{opacity:.5;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<h1>Starlight Talent Empire</h1>
+<p class="sub">Match tiles to sell out shows, then reinvest in your agency.</p>
+<div class="stats"><div class="stat"><span>Show</span><b id="lvl">1</b></div><div class="stat"><span>Moves</span><b id="mv">0</b></div><div class="stat"><span>Bank</span><b id="bank">0</b></div></div>
+<div class="bar"><i id="fill"></i></div>
+<div class="goal"><span id="earn">0</span><span id="goal">Goal 0</span></div>
+<div id="msg"></div>
+<div class="wrap"><div id="board" role="grid" aria-label="Puzzle board"></div>
+<div class="ov" id="ov"><h2 id="ovt"></h2><p id="ovp"></p><button class="btn" id="ovb"></button></div></div>
+<h3>Grow your agency</h3>
+<div id="shop"></div>
+<button class="btn" id="startover" style="margin-top:6px;background:var(--teal)">&#8635; Start Over</button>
+</main>
+<script>
+const N=7,T=['⭐','🎤','🎬','🎟️','💎'];
+const UP={studio:['🏢 Bigger studio','+25% cash per tile',120,1.8],agent:['🧑‍💼 Hire an agent','+2 moves per show',150,1.7],promo:['📣 Promo campaign','Combos pay more',100,1.8]};
+const S={lvl:1,bank:0,earned:0,moves:0,up:{studio:0,agent:0,promo:0},busy:false,sel:null,b:[],ph:'play'};
+const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const goal=()=>250+S.lvl*150,maxMoves=()=>15+S.up.agent*2,rnd=()=>Math.random()*T.length|0;
+const cost=k=>Math.round(UP[k][2]*Math.pow(UP[k][3],S.up[k]));
+function matches(b){const m=new Set();for(let r=0;r<N;r++)for(let c=0;c<N;c++){const v=b[r][c];if(v<0)continue;
+if(c<N-2&&b[r][c+1]===v&&b[r][c+2]===v)[0,1,2].forEach(k=>m.add(r*N+c+k));
+if(r<N-2&&b[r+1][c]===v&&b[r+2][c]===v)[0,1,2].forEach(k=>m.add((r+k)*N+c))}return m}
+function sw(b,r1,c1,r2,c2){const t=b[r1][c1];b[r1][c1]=b[r2][c2];b[r2][c2]=t}
+function hasMove(b){for(let r=0;r<N;r++)for(let c=0;c<N;c++){for(const[dr,dc]of[[0,1],[1,0]]){const r2=r+dr,c2=c+dc;if(r2>=N||c2>=N)continue;sw(b,r,c,r2,c2);const ok=matches(b).size>0;sw(b,r,c,r2,c2);if(ok)return true}}return false}
+function newBoard(){let b;do{b=Array.from({length:N},()=>Array.from({length:N},rnd))}while(matches(b).size||!hasMove(b));return b}
+function startShow(){S.earned=0;S.moves=maxMoves();S.b=newBoard();S.ph='play';S.sel=null;$('msg').textContent='';draw()}
+async function resolve(){let chain=0,m;while((m=matches(S.b)).size){chain++;
+const gain=Math.round(m.size*(1+S.up.studio*.25)*(1+(chain-1)*(.5+S.up.promo*.25)));
+S.earned+=gain;S.bank+=gain;m.forEach(i=>S.b[i/N|0][i%N]=-1);
+$('msg').textContent=chain>1?'Combo ×'+chain+'! +'+gain:'+'+gain;draw();await sleep(240);
+for(let c=0;c<N;c++){let w=N-1;for(let r=N-1;r>=0;r--)if(S.b[r][c]>=0){S.b[w][c]=S.b[r][c];if(w!==r)S.b[r][c]=-1;w--}for(let r=w;r>=0;r--)S.b[r][c]=rnd()}
+draw();await sleep(240)}}
+async function tap(i){if(S.busy||S.moves<=0||S.ph!=='play')return;const r=i/N|0,c=i%N;
+if(S.sel==null){S.sel=i;draw();return}
+const s=S.sel,sr=s/N|0,sc=s%N;S.sel=null;
+if(s===i){draw();return}
+if(Math.abs(sr-r)+Math.abs(sc-c)!==1){S.sel=i;draw();return}
+S.busy=true;sw(S.b,sr,sc,r,c);draw();await sleep(160);
+if(!matches(S.b).size){sw(S.b,sr,sc,r,c);$('msg').textContent='No match—try another swap.';draw();S.busy=false;return}
+S.moves--;await resolve();ofsSave();
+if(!hasMove(S.b)){S.b=newBoard();$('msg').textContent='Board reshuffled.'}
+if(S.moves<=0)S.ph=S.earned>=goal()?'win':'flop';
+S.busy=false;draw()}
+function draw(){
+$('lvl').textContent=S.lvl;$('mv').textContent=S.moves;$('bank').textContent=S.bank;
+$('earn').textContent='Earned '+S.earned;$('goal').textContent='Goal '+goal();
+$('fill').style.width=Math.min(100,S.earned/goal()*100)+'%';
+$('board').innerHTML=S.b.flat().map((v,i)=>'<button data-i="'+i+'" class="'+(v<0?'e ':'')+(S.sel===i?'sel':'')+'" aria-label="'+(v<0?'empty':T[v])+'">'+(v<0?'':T[v])+'</button>').join('');
+$('shop').innerHTML=Object.keys(UP).map(k=>'<button class="up" data-k="'+k+'"'+(S.bank<cost(k)?' disabled':'')+'><span>'+UP[k][0]+' (level '+S.up[k]+')<small>'+UP[k][1]+'</small></span><em>'+cost(k)+'</em></button>').join('');
+const ov=$('ov');ov.classList.toggle('on',S.ph!=='play');
+if(S.ph==='win'){$('ovt').textContent='Sold out!';$('ovp').textContent='You hit the goal with '+S.earned+' earned. Spend your bank below, then start the next show.';$('ovb').textContent='Start show '+(S.lvl+1)}
+if(S.ph==='flop'){$('ovt').textContent='Flop';$('ovp').textContent='You earned '+S.earned+' of '+goal()+'. Upgrade your agency or retry the show.';$('ovb').textContent='Retry show '+S.lvl}}
+$('board').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)tap(+b.dataset.i)});
+$('shop').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k,c=cost(k);if(S.bank<c)return;S.bank-=c;S.up[k]++;if(k==='agent'&&S.ph==='play')S.moves+=2;draw();ofsSave()});
+$('ovb').addEventListener('click',()=>{if(S.ph==='win')S.lvl++;ofsSave();startShow()});
+
+/* === OF SAVE RETROFIT (ofsave_starlighttalentempire): show level, bank, agency upgrades === */
+function ofsSave(){if(window.__ofsWiped)return;try{localStorage.setItem('ofsave_starlighttalentempire',JSON.stringify({lvl:S.lvl,bank:S.bank,up:S.up}))}catch(e){}}
+(function ofsLoad(){
+  try{
+    const d=JSON.parse(localStorage.getItem('ofsave_starlighttalentempire')||'null');
+    if(d){
+      if(typeof d.lvl==='number'&&d.lvl>=1)S.lvl=Math.floor(d.lvl);
+      if(typeof d.bank==='number'&&d.bank>=0)S.bank=Math.floor(d.bank);
+      if(d.up)for(const k of Object.keys(UP))if(typeof d.up[k]==='number'&&d.up[k]>=0)S.up[k]=Math.floor(d.up[k]);
+    }
+  }catch(e){}
+})();
+window.addEventListener('beforeunload',ofsSave);
+window.OFS={save:ofsSave,S:S};
+$('startover').addEventListener('click',()=>{if(confirm('Erase your saved Starlight Talent Empire progress (show level, bank and upgrades)?')){window.__ofsWiped=true;try{localStorage.removeItem('ofsave_starlighttalentempire')}catch(e){}location.reload()}});
+startShow();
+</script></body></html>

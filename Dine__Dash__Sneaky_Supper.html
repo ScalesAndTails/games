@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dine & Dash: Sneaky Supper</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9f5f3;--fg:#1d2b2a;--f1:#bfe3dd;--f2:#e6f4f1;--tbl:#c8442f;--tbl2:#f3e3c3;--hud:#ffffff;--btn:#c8442f;--btnfg:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101a1a;--fg:#e6f4f1;--f1:#1f3a38;--f2:#18302e;--tbl:#e0634d;--tbl2:#d9c7a3;--hud:#1b2a29;--btn:#e0634d;--btnfg:#101a1a}}
+:root[data-theme="dark"]{--bg:#101a1a;--fg:#e6f4f1;--f1:#1f3a38;--f2:#18302e;--tbl:#e0634d;--tbl2:#d9c7a3;--hud:#1b2a29;--btn:#e0634d;--btnfg:#101a1a}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:'Fredoka',system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px;min-height:100vh;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#hud{width:100%;max-width:360px;display:flex;justify-content:space-between;background:var(--hud);border-radius:12px;padding:6px 12px;font-weight:700;font-size:14px}
+canvas{width:100%;max-width:360px;aspect-ratio:3/4;border-radius:12px;border:3px solid var(--fg);background:var(--f2)}
+#pad{width:100%;max-width:360px;display:flex;justify-content:space-between;align-items:center}
+#dp{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:4px}
+button{font:inherit;font-weight:700;border:0;border-radius:14px;background:var(--btn);color:var(--btnfg);font-size:22px;touch-action:none}
+button:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+#eat{width:110px;height:110px;border-radius:50%;font-size:20px}
+#hint{font-size:12px;opacity:.8;text-align:center;max-width:360px}
+</style>
+<style id="onlyfarms-hlock">html,body{overflow-x:clip!important;overscroll-behavior-x:none!important;max-width:100%!important}body{margin-left:auto!important;margin-right:auto!important;touch-action:pan-y pinch-zoom}</style><style id="vscroll-fix">
+/* Phone: menus/panels scroll vertically instead of cutting off. Horizontal lock preserved. */
+@media (max-width:700px){
+ [id*="menu" i],[class*="menu" i],[id*="panel" i],[class*="panel" i],
+ [id*="modal" i],[class*="modal" i],[id*="overlay" i],[class*="overlay" i],
+ [id*="dialog" i],[class*="dialog" i],[id*="popup" i],[class*="popup" i],
+ [id*="screen" i],[class*="screen" i],[id*="intro" i],[class*="intro" i],
+ [id*="shop" i],[class*="shop" i],[id*="inventory" i],[class*="inventory" i],
+ [id*="settings" i],[class*="settings" i],[id*="options" i],[class*="options" i],
+ [id*="pause" i],[class*="pause" i],[id*="window" i],[class*="window" i],
+ #card,#custom,#title{
+  max-height:calc(100dvh - 10px)!important;overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:thin}
+ [id*="menu" i],[class*="menu" i],[id*="panel" i],[class*="panel" i],
+ [id*="modal" i],[class*="modal" i],[id*="overlay" i],[class*="overlay" i],
+ [id*="dialog" i],[class*="dialog" i],[id*="popup" i],[class*="popup" i],
+ #card,#custom,#title{touch-action:pan-y}
+}
+</style>
+</head>
+<body>
+<div id="hud"><span id="h1"></span><span id="h2"></span></div>
+<canvas id="c" width="720" height="960"></canvas>
+<div id="pad">
+<div id="dp">
+<span></span><button data-k="up" aria-label="Up">▲</button><span></span>
+<button data-k="left" aria-label="Left">◀</button><span></span><button data-k="right" aria-label="Right">▶</button>
+<span></span><button data-k="down" aria-label="Down">▼</button><span></span>
+</div>
+<button id="eat" data-k="eat">Eat!</button>
+</div>
+<div id="hint">Move with arrows or WASD, hold Space to eat. Tap the screen to start.</div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d'),W=360,H=480;x.scale(2,2);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const NAMES=["Pasta Palace","Sushi Spin","Burger Barn","Le Fancy Bistro","Taco Titan"];
+const COLS=[30,180,330],ROWS=[40,165,275,385];
+const tables=[];for(const tx of[90,270])for(const ty of[110,220,330])tables.push({x:tx-30,y:ty-20,w:60,h:40,cx:tx,cy:ty});
+const keys={},tk={};let S={mode:'menu',lv:1,lives:3,score:0,w:[],p:{x:180,y:200},t:tables[0],fed:false,eat:0,susp:0,tFed:0,msg:''},best=0,seen=false;
+try{best=+localStorage.getItem('dd-best')||0}catch(e){}
+const d=(a,b,c,e)=>Math.hypot(a-c,b-e);
+function pick(w){let o=[];if(w.c>0)o.push([w.c-1,w.r]);if(w.c<2)o.push([w.c+1,w.r]);if(w.r>0)o.push([w.c,w.r-1]);if(w.r<3)o.push([w.c,w.r+1]);
+ let f=o.filter(n=>!(n[0]==w.pc&&n[1]==w.pr));if(f.length)o=f;const n=o[Math.floor(Math.random()*o.length)];w.pc=w.c;w.pr=w.r;w.c=n[0];w.r=n[1];}
+function newLevel(){
+ const t=tables[Math.floor(Math.random()*tables.length)];
+ S.t=t;S.p={x:t.cx,y:t.cy+t.h/2+14};S.fed=false;S.eat=0;S.susp=0;S.tFed=0;S.msg='Hold Eat! at your table.';
+ const n=Math.min(1+Math.ceil(S.lv/1.5),5);S.w=[];
+ while(S.w.length<n){const c=Math.floor(Math.random()*3),r=Math.floor(Math.random()*4);
+  if(d(COLS[c],ROWS[r],S.p.x,S.p.y)<130)continue;
+  const w={x:COLS[c],y:ROWS[r],c,r,pc:-1,pr:-1,a:Math.PI/2,see:false};pick(w);S.w.push(w);}
+ S.mode='play';
+}
+function blocked(px,py,pad){return tables.some(t=>px>t.x-pad&&px<t.x+t.w+pad&&py>t.y-pad&&py<t.y+t.h+pad)}
+function los(a,b,c,e){for(let i=1;i<12;i++){const k=i/12;if(blocked(a+(c-a)*k,b+(e-b)*k,0))return false}return true}
+function go(){
+ if(S.mode=='menu'||S.mode=='over'){S.lv=1;S.lives=3;S.score=0;newLevel()}
+ else if(S.mode=='win'){newLevel()}
+ else if(S.mode=='caught'){newLevel()}
+ seen=true;
+}
+function caught(){S.lives--;S.mode=S.lives>0?'caught':'over';
+ if(S.mode=='over'&&S.score>best){best=S.score;try{localStorage.setItem('dd-best',best)}catch(e){}}}
+function update(dt){
+ if(S.mode!='play')return;
+ const p=S.p,L=keys.arrowleft||keys.a||tk.left,R=keys.arrowright||keys.d||tk.right,U=keys.arrowup||keys.w||tk.up,D=keys.arrowdown||keys.s||tk.down;
+ const eating=(keys[' ']||keys.e||tk.eat)&&!S.fed&&d(p.x,p.y,S.t.cx,S.t.cy)<60;
+ if(eating){S.eat+=dt/2;if(S.eat>=1){S.fed=true;S.tFed=0;S.msg='Full! Now sneak out the door.'}}
+ else if(!S.fed)S.eat=Math.max(0,S.eat-dt/2);
+ else S.tFed+=dt;
+ let mx=(R?1:0)-(L?1:0),my=(D?1:0)-(U?1:0);
+ if(!eating&&(mx||my)){const m=Math.hypot(mx,my),sp=95*dt;
+  let nx=p.x+mx/m*sp,ny=p.y+my/m*sp;
+  if(!blocked(nx,p.y,9))p.x=nx;if(!blocked(p.x,ny,9))p.y=ny;}
+ p.x=Math.max(10,Math.min(W-10,p.x));p.y=Math.max(10,Math.min(H-2,p.y));
+ const door=Math.abs(p.x-180)<35;
+ if(p.y>H-22&&!door)p.y=H-22;
+ if(p.y>H-22&&door&&!S.fed){p.y=H-22;S.msg='Eat first. Free food is the whole point!'}
+ let anySee=false;
+ for(const w of S.w){
+  const tx=COLS[w.c],ty=ROWS[w.r],dist=d(w.x,w.y,tx,ty),sp=(48+9*S.lv)*dt;
+  w.a=Math.atan2(ty-w.y,tx-w.x);
+  if(dist<=sp){w.x=tx;w.y=ty;pick(w)}else{w.x+=Math.cos(w.a)*sp;w.y+=Math.sin(w.a)*sp}
+  const dd=d(w.x,w.y,p.x,p.y);let df=Math.atan2(p.y-w.y,p.x-w.x)-w.a;df=Math.atan2(Math.sin(df),Math.cos(df));
+  w.see=S.fed&&dd<105&&Math.abs(df)<.65&&los(w.x,w.y,p.x,p.y);
+  if(w.see)anySee=true;
+  if(S.fed&&dd<16){caught();return}
+ }
+ S.susp=anySee?S.susp+dt*1.6:Math.max(0,S.susp-dt*.7);
+ if(S.susp>=1){caught();return}
+ if(S.fed&&p.y>H-12&&door){const b=Math.max(0,Math.round(200-S.tFed*8));S.last=100*S.lv+b;S.bonus=b;S.score+=S.last;S.lv++;
+  if(S.score>best){best=S.score;try{localStorage.setItem('dd-best',best)}catch(e){}}S.mode='win'}
+}
+function txt(t,px,py,sz,col,al){x.font='700 '+sz+'px Fredoka,system-ui,sans-serif';x.fillStyle=col;x.textAlign=al||'center';x.fillText(t,px,py)}
+function emo(t,px,py,sz){x.font=sz+'px serif';x.textAlign='center';x.textBaseline='middle';x.fillText(t,px,py);x.textBaseline='alphabetic'}
+function panel(lines){x.fillStyle='rgba(0,0,0,.62)';x.fillRect(0,0,W,H);
+ const bg=css('--hud'),fg=css('--fg');x.fillStyle=bg;x.beginPath();x.roundRect(30,130,300,220,18);x.fill();
+ lines.forEach((l,i)=>txt(l[0],180,175+i*34,l[1],l[2]||fg))}
+function draw(){
+ const f1=css('--f1'),f2=css('--f2'),tb=css('--tbl'),t2=css('--tbl2'),fg=css('--fg');
+ for(let i=0;i<9;i++)for(let j=0;j<12;j++){x.fillStyle=(i+j)%2?f1:f2;x.fillRect(i*40,j*40,40,40)}
+ x.fillStyle='#2e9e5b';x.fillRect(145,H-18,70,18);txt('EXIT',180,H-5,12,'#fff');
+ for(const t of tables){x.fillStyle=tb;x.beginPath();x.roundRect(t.x,t.y,t.w,t.h,8);x.fill();x.fillStyle=t2;x.beginPath();x.roundRect(t.x+4,t.y+4,t.w-8,t.h-8,6);x.fill();
+  emo(t===S.t?(S.fed?'🍽️':'🍝'):'🍴',t.cx,t.cy+1,t===S.t?22:16)}
+ if(S.mode!='menu'){
+  for(const w of S.w){x.fillStyle=w.see?'rgba(230,40,30,.42)':'rgba(255,200,40,.28)';x.beginPath();x.moveTo(w.x,w.y);x.arc(w.x,w.y,105,w.a-.65,w.a+.65);x.closePath();x.fill();emo('🤵',w.x,w.y,24)}
+  const p=S.p;emo(S.fed?'😋':'😎',p.x,p.y,24);
+  if(!S.fed&&S.eat>0){x.fillStyle='#0006';x.fillRect(p.x-16,p.y-24,32,5);x.fillStyle='#f5a623';x.fillRect(p.x-16,p.y-24,32*S.eat,5)}
+  if(S.susp>0){x.fillStyle='#0006';x.fillRect(p.x-16,p.y-30,32,5);x.fillStyle='#e63b2e';x.fillRect(p.x-16,p.y-30,32*S.susp,5);emo('❗',p.x+22,p.y-18,14)}
+  if(S.mode=='play'){txt(S.msg,180,18,13,fg)}
+ }
+ if(S.mode=='menu')panel([['Dine & Dash',28,css('--btn')],['Sneaky Supper',16],['Eat your meal, then slip out.',13],['Waiters spot you in their yellow cone.',13],['Tables block their view.',13],['Tap to start',18]]);
+ if(S.mode=='win')panel([['Clean getaway!',26,'#2e9e5b'],['+'+S.last+' points',18],['Stealth bonus: '+S.bonus,14],['Next: '+NAMES[(S.lv-1)%5],14],['Tap to continue',18]]);
+ if(S.mode=='caught')panel([['Caught!',28,'#e63b2e'],['The waiter wants the bill.',14],['Lives left: '+S.lives,16],['Tap to try again',18]]);
+ if(S.mode=='over')panel([['Bill unpaid, game over',20,'#e63b2e'],['Score: '+S.score,20],['Best: '+best,16],['Tap to play again',18]]);
+ document.getElementById('h1').textContent=S.mode=='menu'?'Dine & Dash':'Lv '+(S.lv>1&&S.mode=='win'?S.lv-1:S.lv)+' '+NAMES[((S.mode=='win'?S.lv-2:S.lv-1)%5+5)%5];
+ document.getElementById('h2').textContent='❤️'+S.lives+'  ⭐'+S.score+'  Best '+best;
+}
+let last=performance.now();
+function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;update(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(k==' '||k.startsWith('arrow'))e.preventDefault();if((k=='enter'||k==' ')&&S.mode!='play')go()});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+cv.addEventListener('pointerdown',()=>{if(S.mode!='play')go()});
+document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();tk[k]=true;if(S.mode!='play')go()});
+ ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>{tk[k]=false}))});
+</script>
+<script>(function(){var b=document.createElement('button');b.textContent='\u21BA Reset';b.setAttribute('aria-label','Reset progress');b.style.cssText='position:fixed;left:8px;bottom:8px;z-index:999999;opacity:.4;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid #888;background:#222;color:#fff;cursor:pointer';b.onmouseenter=function(){b.style.opacity='1'};b.onmouseleave=function(){b.style.opacity='.4'};b.onclick=function(){if(confirm('Start over? Your saved progress for this game will be erased.')){['dd-best','ofsave_dinedashsneakysupper'].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});location.reload();}};(document.body||document.documentElement).appendChild(b);})();</script>
+</body>
+</html>
