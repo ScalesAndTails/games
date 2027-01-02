@@ -549,7 +549,7 @@ function setEnding(ep){markCompleted(ep);S.mode='end';stopSkip();stopVoice();$('
 function finalEnding(){S.mode='end';stopSkip();stopVoice();$('toast').classList.remove('show');$('textbox').style.visibility='hidden';auto=false;$('btnAuto').classList.remove('on');
  setMainCompleted();markCompleted(Math.max(...EPS.map(e=>e.n)));EPS.forEach(e=>{if(S.unlockedSets.has(setOf(e.n)))S.unlocked.add(e.n)});persistUnlocked();refreshBonusUI();
  setBg('black');renderSprites({chars:['heather','tabby','echo'],t:'act',x:''});$('endScreen').classList.add('show');
- $('endTitle').textContent=EPS.length>=30?'THE END — SEVEN SECONDS, WHOLE':'THE END — ORDINARY TIME';
+ $('endTitle').textContent=EPS.length>30?'THE END — EVERY WITNESSED EPISODE':EPS.length>=30?'THE END — SEVEN SECONDS, WHOLE':'THE END — ORDINARY TIME';
  $('endText').textContent=EPS.length>=30?'Thirty episodes, thirty rules, forty-two notebooks. Vale steps out by choice, the market starved unwitnessed, and seven seconds belong to whoever lives them — whole, witnessed, and uncut.':EPS.length>20?'Every witnessed episode, finished whole. Ordinary time — the only time nobody can edit.':'Twenty episodes, twenty rules, forty-one notebooks. Vale kept her name, the glass keeps the good ones by consent, and nobody is seven seconds ahead of anyone. Ordinary time — the only time nobody can edit.';
  $('endStats').innerHTML=statsLine();const c=$('endCount');c.textContent='';let k=0;
  const iv=setInterval(()=>{k++;c.textContent=k;blip(440+k*60,0.16,0.05);if(k>=7)clearInterval(iv)},620);
@@ -697,27 +697,53 @@ $('epCard').onclick=advance;
 $('stage').onclick=advance;
 document.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();advance()}
  if(e.code==='Escape')closeOverlays()});
-/* External episodes: episodes.json stays in Dropbox (/AI/episodes.json) and this HTML fetches it by link, so the HTML can move anywhere. Fallback: episodes.json beside this HTML. Missing/blocked = built-in episodes only. */
+/* External episodes architecture (user-directed 2027-01-01):
+   Live HTML lives on GitHub (republished once by Heather 001 from this Dropbox
+   template). Episodes live in Dropbox episodes.json and are fetched at runtime
+   from the public Games-folder link (dl.dropboxusercontent.com, CORS *), so
+   adding episodes = update Dropbox episodes.json ONLY; live game auto-updates
+   next load, no HTML republish. Fetched episodes REPLACE embedded fallback
+   copies (fetched/newer wins); embedded Ep21-30 remain offline fallback.
+   episodes.json carries full nodes/choices/captions/rules + voices{} data-URIs. */
 const EPISODES_JSON_URLS=[
+ 'https://dl.dropboxusercontent.com/scl/fo/a92nrjih9kx36d72a4t1e/AMAVH7FDaTxibyBo8nXytXY/episodes.json?dl=1&rlkey=na5r5feqn916qqu9qfgt6laph',
  'https://www.dropbox.com/scl/fo/a92nrjih9kx36d72a4t1e/AFZ-vQy82SKbxdnLr3eYiaA?rlkey=na5r5feqn916qqu9qfgt6laph&dl=1&preview=episodes.json',
- 'https://dl.dropboxusercontent.com/scl/fi/qbct5m9q719b0h7pqffg7/episodes.json?rlkey=i4sx23a7sowue74z4lw0oy03b&dl=1',
  'episodes.json'];
+let __episodesContentVersion=0;
 function mergeExternalEpisodes(data){
  try{
+  if(!data||typeof data!=='object')return 0;
+  const ver=Number(data.contentVersion||data.version||0);
+  if(data.voices&&typeof data.voices==='object')Object.assign(VOICES,data.voices);
   const list=[];(data.sets||[]).forEach(s=>(s.episodes||[]).forEach(e=>list.push(e)));(data.episodes||[]).forEach(e=>list.push(e));
-  let added=0;
+  let changed=0;
   list.sort((a,b)=>a.n-b.n).forEach(ep=>{
-   if(!ep||typeof ep.n!=='number'||EPS.some(e=>e.n===ep.n))return;
-   if(ep.status&&ep.status!=='ready')return; /* planned/empty placeholders stay hidden */
-   if(!Array.isArray(ep.nodes)||!ep.nodes.length||!ep.title)return;
-   EPS.push({n:ep.n,title:ep.title});EPS.sort((a,b)=>a.n-b.n);
+   if(!ep||typeof ep.n!=='number'||!ep.title)return;
+   if(ep.status&&ep.status!=='ready')return;
+   if(!Array.isArray(ep.nodes)||!ep.nodes.length)return;
+   const seg=[{t:'epcard',ep:ep.n,title:ep.title,bg:ep.bg||'studio',chars:[]}];
+   ep.nodes.forEach(n=>{const node=JSON.parse(JSON.stringify(n));node.ep=ep.n;
+     if(node.voice){node.vid=node.vid||('ext'+ep.n+'_'+seg.length);VOICES[node.vid]=node.voice;delete node.voice}
+     (node.options||[]).forEach(o=>{(o.branch||[]).forEach(b=>{if(b.voice){b.vid=b.vid||('ext'+ep.n+'_b'+seg.length);VOICES[b.vid]=b.voice;delete b.voice}})});
+     seg.push(node)});
+   const ex=EPS.find(e=>e.n===ep.n);
+   if(ex)ex.title=ep.title;else{EPS.push({n:ep.n,title:ep.title});EPS.sort((a,b)=>a.n-b.n)}
    if(ep.rule&&ep.ruleText)RULES[ep.rule-1]=ep.ruleText;
-   STORY.push({t:'epcard',ep:ep.n,title:ep.title,bg:ep.bg||'studio',chars:[]});
-   ep.nodes.forEach(n=>{const node=Object.assign({},n,{ep:ep.n});if(node.voice){node.vid=node.vid||('ext'+ep.n+'_'+Math.random().toString(36).slice(2,8));VOICES[node.vid]=node.voice;delete node.voice}STORY.push(node)});
-   added++});
-  if(added){EP11_START=STORY.findIndex(n=>n.t==='epcard'&&n.ep===11);EP21_START=STORY.findIndex(n=>n.t==='epcard'&&n.ep===21);refreshBonusUI();refreshContinue();if($('chaptersOverlay').classList.contains('show'))openChapters()}
-  return added}catch(e){return 0}}
-window.__episodesReady=(async()=>{for(const u of EPISODES_JSON_URLS){try{const r=await fetch(u,{cache:'no-store'});if(!r.ok)continue;const added=mergeExternalEpisodes(await r.json());window.__episodesSource=u;return added}catch(e){}}return 0})();
+   const start=STORY.findIndex(n=>n.t==='epcard'&&n.ep===ep.n);
+   if(start>=0){let end=start+1;while(end<STORY.length&&STORY[end].t!=='epcard')end++;
+     STORY.splice(start,end-start,...seg)}
+   else{ /* insert before first higher episode card, else append */
+     let at=STORY.findIndex(n=>n.t==='epcard'&&n.ep>ep.n);if(at<0)at=STORY.length;
+     STORY.splice(at,0,...seg)}
+   changed++});
+  if(changed){__episodesContentVersion=ver;window.__episodesContentVersion=ver;
+   EP11_START=STORY.findIndex(n=>n.t==='epcard'&&n.ep===11);
+   EP21_START=STORY.findIndex(n=>n.t==='epcard'&&n.ep===21);
+   if(S.idx>=STORY.length)S.idx=STORY.length-1;
+   refreshBonusUI();refreshContinue();
+   if($('chaptersOverlay').classList.contains('show'))openChapters()}
+  return changed}catch(e){return 0}}
+window.__episodesReady=(async()=>{for(const u of EPISODES_JSON_URLS){try{const r=await fetch(u,{cache:'no-store'});if(!r.ok)continue;const added=mergeExternalEpisodes(await r.json());if(added){window.__episodesSource=u;return added}}catch(e){}}return 0})();
 meters();refreshContinue();refreshBonusUI();setBg('studio');$('topbar').style.display='none';idbGetSave().then(d=>{if(d&&(!readSaveSync()||(d.savedAt||0)>(readSaveSync().savedAt||0))){__saveCache=d;refreshContinue()}}).catch(()=>{});
 window.__vn={S,get STORY(){return STORY},get EPS(){return EPS},get RULES(){return RULES},get EP11_START(){return EP11_START},get EP21_START(){return EP21_START},visibleEps,canPlay,setVisible,setComplete,markCompleted,unlockSet,mergeExternalEpisodes,advance,choose,newGame,jumpChapter,saveGame,loadGame,loadGameAny,readSaveSync,refreshContinue,curNode,VOICES,goEp11,finalEnding,openChapters,get voiceAudio(){return voiceAudio},get voiceEnded(){return voiceEnded},get unlockReturn(){return unlockReturn},mainEnding,badEnding,toTitle,unlockScene,resumeAfterUnlock,clearBonusAndCompletion};
 </script></body></html>
