@@ -687,10 +687,10 @@ $('epCard').onclick=advance;
 $('stage').onclick=advance;
 document.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();advance()}
  if(e.code==='Escape')closeOverlays()});
-/* External episodes: episodes.json stays in Dropbox (/Games/episodes.json) and this HTML fetches it by link, so the HTML can move anywhere. Fallback: episodes.json beside this HTML. Missing/blocked = built-in episodes only. */
+/* External episodes: episodes.json stays in Dropbox (/AI/episodes.json) and this HTML fetches it by link, so the HTML can move anywhere. Fallback: episodes.json beside this HTML. Missing/blocked = built-in episodes only. */
 const EPISODES_JSON_URLS=[
- 'https://dl.dropboxusercontent.com/scl/fo/a92nrjih9kx36d72a4t1e/AMAVH7FDaTxibyBo8nXytXY/episodes.json?dl=1&rlkey=na5r5feqn916qqu9qfgt6laph',
- 'https://www.dropbox.com/scl/fo/a92nrjih9kx36d72a4t1e/AFZ-vQy82SKbxdnLr3eYiaA?rlkey=na5r5feqn916qqu9qfgt6laph&dl=1&preview=episodes.json',
+ 'https://dl.dropboxusercontent.com/scl/fi/qbct5m9q719b0h7pqffg7/episodes.json?rlkey=i4sx23a7sowue74z4lw0oy03b&dl=1',
+ 'https://www.dropbox.com/scl/fi/qbct5m9q719b0h7pqffg7/episodes.json?rlkey=i4sx23a7sowue74z4lw0oy03b&dl=1',
  'episodes.json'];
 function mergeExternalEpisodes(data){
  try{
