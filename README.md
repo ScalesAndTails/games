@@ -1,6 +1,6 @@
 # 🎮 ScalesAndTails Games
 
-A collection of 52 browser games, each packed into a single HTML file. No installs and no build steps.
+A collection of 53 browser games, each packed into a single HTML file. No installs and no build steps.
 
 ## ▶️ How to play
 
@@ -26,6 +26,7 @@ Games marked 🌐 need an internet connection to load their libraries. Controls 
 | [Switchyard Panic](Switchyard_Panic.html) | Route the trains and keep the lines clear |
 | [Arcadia](Arcadia_-Retro-Game-Library.html) | A retro game library |
 | [DEAD LIGHT](DEAD_LIGHT.html) | Flashlight survival: the power is out and the dead are walking |
+| [Stormchaser](Stormchaser.html) | Storm chasing in three modes: tornadoes, a hurricane landfall, and an Abu Dhabi haboob — bank the data and survive |
 
 ### 🗺️ Adventure & RPG
 
